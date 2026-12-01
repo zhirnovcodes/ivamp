@@ -1,0 +1,519 @@
+/**
+ * Canvas renderer. Each frame: blit the static frame (from the SVG), then draw
+ * the dynamic layer from the ViewState. The rAF loop idles when nothing moves.
+ */
+import { renderFrame } from './frame.ts';
+import {
+  BUTTONS,
+  BUTTON_FACE_RADIUS,
+  BUTTON_RADIUS,
+  FONT_LCD,
+  FONT_UI,
+  FOOTER,
+  HEIGHT,
+  LCD,
+  PLAYLIST,
+  SEEK,
+  VIS_AUTO_LED,
+  VIS_BUTTONS,
+  VIS_BUTTON_H,
+  VIS_BUTTON_Y,
+  VIS_INFO,
+  VOLUME,
+  WIDTH,
+} from './layout.ts';
+import { formatLength, formatTime, maxScroll, sameHit, trackLabel, type HitId, type ViewState } from './view-state.ts';
+
+const MARQUEE_SPEED = 30; // px/s
+const MARQUEE_SEP = '   ***   ';
+
+export class Renderer {
+  private readonly canvas: HTMLCanvasElement;
+  private readonly ctx: CanvasRenderingContext2D;
+  private readonly view: ViewState;
+  private frame: HTMLCanvasElement | null = null;
+  private frameScale = 0;
+  private scale = 1;
+  private raf = 0;
+  private lastTime = 0;
+  private visible = true;
+  private destroyed = false;
+
+  private marqueeOffset = 0;
+  private marqueeText = '';
+  private marqueeWidth = 0;
+  private readonly titleFit = new Map<string, string>();
+  private readonly icons = new Map<string, Path2D>();
+
+  constructor(canvas: HTMLCanvasElement, view: ViewState) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext('2d')!;
+    this.view = view;
+    for (const b of BUTTONS) this.icons.set(b.id, new Path2D(b.icon));
+  }
+
+  /** Called on resize / DPR change with the canvas' CSS width. */
+  async resize(cssWidth: number, dpr: number): Promise<void> {
+    const scale = (cssWidth / WIDTH) * dpr;
+    if (!(scale > 0)) return;
+    this.scale = scale;
+    this.canvas.width = Math.round(WIDTH * scale);
+    this.canvas.height = Math.round(HEIGHT * scale);
+    if (Math.abs(scale - this.frameScale) > 1e-3) {
+      const frame = await renderFrame(scale);
+      if (this.destroyed || scale !== this.scale) return;
+      this.frame = frame;
+      this.frameScale = scale;
+    }
+    this.draw(0);
+  }
+
+  setVisible(visible: boolean) {
+    this.visible = visible;
+    if (visible) this.invalidate();
+  }
+
+  /** Request a redraw; the loop keeps running while anything animates. */
+  invalidate() {
+    if (this.raf || this.destroyed || !this.visible) return;
+    this.lastTime = performance.now();
+    this.raf = requestAnimationFrame(this.loop);
+  }
+
+  destroy() {
+    this.destroyed = true;
+    cancelAnimationFrame(this.raf);
+  }
+
+  private loop = (now: number) => {
+    this.raf = 0;
+    const dt = Math.min(0.1, Math.max(0, (now - this.lastTime) / 1000));
+    this.lastTime = now;
+    const animating = this.draw(dt);
+    if (animating && this.visible && !this.destroyed) this.raf = requestAnimationFrame(this.loop);
+  };
+
+  /** Draws one frame. Returns true if something is still animating. */
+  private draw(dt: number): boolean {
+    const ctx = this.ctx;
+    const v = this.view;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    if (this.frame) ctx.drawImage(this.frame, 0, 0);
+    ctx.setTransform(this.scale, 0, 0, this.scale, 0, 0);
+
+    let animating = v.state === 'playing' || v.loading || v.pressed !== null;
+    animating = this.drawLcd(dt) || animating;
+    this.drawSeek();
+    this.drawButtons();
+    this.drawVolume();
+    this.drawVisPanel();
+    this.drawPlaylist();
+    this.drawFooter();
+    this.drawFocus();
+    return animating;
+  }
+
+  // ------------------------------------------------------------------ LCD
+
+  private drawLcd(dt: number): boolean {
+    const ctx = this.ctx;
+    const v = this.view;
+    const track = v.tracks[v.current];
+    let animating = false;
+
+    ctx.save();
+    ctx.shadowColor = 'rgba(110, 180, 255, 0.85)';
+    ctx.shadowBlur = 4 * this.scale;
+
+    // State icon
+    ctx.fillStyle = '#9fd2ff';
+    const { x, y } = LCD.stateIcon;
+    if (v.state === 'playing') {
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + 12, y + 7);
+      ctx.lineTo(x, y + 14);
+      ctx.closePath();
+      ctx.fill();
+    } else if (v.state === 'paused') {
+      ctx.fillRect(x, y, 4, 14);
+      ctx.fillRect(x + 7, y, 4, 14);
+    } else {
+      ctx.fillRect(x, y + 1, 12, 12);
+    }
+
+    // Elapsed time (blinks while buffering or paused)
+    const t = v.seekPreview ?? v.position;
+    const blinkOff = (v.buffering || v.state === 'paused') && Math.floor(performance.now() / 500) % 2 === 1;
+    if (v.buffering || v.state === 'paused') animating = true;
+    ctx.font = `bold 34px ${FONT_LCD}`;
+    ctx.fillStyle = '#cfe8ff';
+    ctx.textBaseline = 'alphabetic';
+    if (!blinkOff) ctx.fillText(v.loading ? '--:--' : formatTime(t), LCD.time.x, LCD.time.y);
+
+    const total = v.duration || track?.duration || 0;
+    const timeW = ctx.measureText(formatTime(Math.max(t, total))).width;
+    ctx.font = `13px ${FONT_LCD}`;
+    ctx.fillStyle = '#6f9fd6';
+    ctx.fillText(`/ ${formatTime(total)}`, Math.max(LCD.duration.x, LCD.time.x + timeW + 8), LCD.duration.y);
+
+    ctx.font = `11px ${FONT_LCD}`;
+    ctx.textAlign = 'right';
+    const n = v.tracks.length;
+    const pad = (k: number) => String(k).padStart(2, '0');
+    ctx.fillText(n ? `TRACK ${pad(v.current + 1)} / ${pad(n)}` : 'NO TRACKS', LCD.trackIndex.x, LCD.trackIndex.y);
+    ctx.textAlign = 'left';
+
+    // Marquee
+    const text = track
+      ? `${v.current + 1}. ${trackLabel(track)}  ::  ${formatLength(total)}${v.loading ? '  ::  LOADING…' : ''}`
+      : 'V91';
+    ctx.font = `14px ${FONT_UI}`;
+    ctx.fillStyle = '#cfe8ff';
+    if (text !== this.marqueeText) {
+      this.marqueeText = text;
+      this.marqueeWidth = ctx.measureText(text).width;
+      this.marqueeOffset = 0;
+    }
+    const c = LCD.marqueeClip;
+    ctx.beginPath();
+    ctx.rect(c.x, c.y, c.w, c.h);
+    ctx.clip();
+    if (this.marqueeWidth <= LCD.marqueeWidth) {
+      ctx.fillText(text, LCD.marqueeX, LCD.marqueeY);
+    } else {
+      const loopW = this.marqueeWidth + ctx.measureText(MARQUEE_SEP).width;
+      this.marqueeOffset = (this.marqueeOffset + dt * MARQUEE_SPEED) % loopW;
+      const x0 = LCD.marqueeX - this.marqueeOffset;
+      ctx.fillText(text + MARQUEE_SEP + text, x0, LCD.marqueeY);
+      animating = true;
+    }
+    ctx.restore();
+    return animating;
+  }
+
+  // ------------------------------------------------------------------ sliders
+
+  private drawSeek() {
+    const ctx = this.ctx;
+    const v = this.view;
+    const total = v.duration || v.tracks[v.current]?.duration || 0;
+    const t = v.seekPreview ?? v.position;
+    const frac = total > 0 ? Math.min(1, Math.max(0, t / total)) : 0;
+    const r = SEEK.inner;
+    const w = r.w * frac;
+    if (w > 0.5) {
+      ctx.fillStyle = blueFill(ctx, r.y, r.y + r.h);
+      roundRect(ctx, r.x, r.y, Math.max(w, r.h), r.h, r.h / 2);
+      ctx.fill();
+    }
+    const tx = clamp(r.x + w - SEEK.thumb.w / 2, 12, r.x + r.w - SEEK.thumb.w + 1);
+    const active = sameHit(v.pressed, { kind: 'seek' }) || sameHit(v.hover, { kind: 'seek' });
+    drawThumb(ctx, tx, SEEK.thumb.y, SEEK.thumb.w, SEEK.thumb.h, 7, active);
+    ctx.strokeStyle = '#7d8792';
+    ctx.lineWidth = 1;
+    for (const dx of [10, 14, 18]) {
+      ctx.beginPath();
+      ctx.moveTo(tx + dx + 0.5, SEEK.thumb.y + 4);
+      ctx.lineTo(tx + dx + 0.5, SEEK.thumb.y + 10);
+      ctx.stroke();
+    }
+  }
+
+  private drawVolume() {
+    const ctx = this.ctx;
+    const v = this.view;
+    const r = VOLUME.inner;
+    const w = r.w * v.volume;
+    if (w > 0.5) {
+      ctx.fillStyle = blueFill(ctx, r.y, r.y + r.h);
+      roundRect(ctx, r.x, r.y, Math.max(w, r.h), r.h, r.h / 2);
+      ctx.fill();
+    }
+    const tx = clamp(r.x + w - VOLUME.thumb.w / 2, r.x - 1, r.x + r.w - VOLUME.thumb.w + 1);
+    const active = sameHit(v.pressed, { kind: 'volume' }) || sameHit(v.hover, { kind: 'volume' });
+    drawThumb(ctx, tx, VOLUME.thumb.y, VOLUME.thumb.w, VOLUME.thumb.h, 4, active);
+  }
+
+  // ------------------------------------------------------------------ buttons
+
+  private drawButtons() {
+    const ctx = this.ctx;
+    const v = this.view;
+    for (const b of BUTTONS) {
+      const id: HitId = { kind: 'button', id: b.id };
+      const active = (b.id === 'play' && v.state === 'playing') || (b.id === 'pause' && v.state === 'paused');
+      const pressed = sameHit(v.pressed, id) && sameHit(v.hover, id);
+      const hover = sameHit(v.hover, id) && !v.pressed;
+      if (!active && !pressed && !hover) continue;
+
+      if (active) {
+        const g = ctx.createRadialGradient(b.cx - 3, b.cy - 6, 0, b.cx - 3, b.cy - 6, 24);
+        g.addColorStop(0, '#e6f2ff');
+        g.addColorStop(0.55, '#8fbcf0');
+        g.addColorStop(1, '#2f69c2');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(b.cx, b.cy, BUTTON_FACE_RADIUS, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#2a5aa6';
+        ctx.lineWidth = 0.8;
+        ctx.stroke();
+        ctx.fillStyle = '#0f2b55';
+        ctx.fill(this.icons.get(b.id)!);
+      }
+      if (hover) {
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+        ctx.beginPath();
+        ctx.arc(b.cx, b.cy, BUTTON_FACE_RADIUS, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      if (pressed) {
+        ctx.fillStyle = 'rgba(20, 40, 70, 0.22)';
+        ctx.beginPath();
+        ctx.arc(b.cx, b.cy, BUTTON_FACE_RADIUS, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+
+  // ------------------------------------------------------------------ visual panel
+
+  private drawVisPanel() {
+    const ctx = this.ctx;
+    const v = this.view;
+    if (v.visualAuto) {
+      const { cx, cy, r } = VIS_AUTO_LED;
+      ctx.save();
+      ctx.shadowColor = 'rgba(95, 180, 255, 0.9)';
+      ctx.shadowBlur = 5 * this.scale;
+      ctx.fillStyle = '#5fb4ff';
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      ctx.strokeStyle = '#2a5aa6';
+      ctx.lineWidth = 0.6;
+      ctx.stroke();
+    }
+    let infoActive = false;
+    for (const b of VIS_BUTTONS) {
+      const id: HitId = { kind: 'vis', id: b.id };
+      const pressed = sameHit(v.pressed, id) && sameHit(v.hover, id);
+      const hover = sameHit(v.hover, id) && !v.pressed;
+      if (!pressed && !hover) continue;
+      if (b.id === 'info') {
+        infoActive = true;
+        ctx.fillStyle = pressed ? 'rgba(0, 0, 0, 0.25)' : 'rgba(120, 180, 255, 0.12)';
+        roundRect(ctx, b.x + 0.5, VIS_BUTTON_Y + 0.5, b.w - 1, VIS_BUTTON_H - 1, 3);
+        ctx.fill();
+        continue;
+      }
+      ctx.fillStyle = pressed ? 'rgba(20, 40, 70, 0.22)' : 'rgba(255, 255, 255, 0.18)';
+      roundRect(ctx, b.x, VIS_BUTTON_Y, b.w, VIS_BUTTON_H, VIS_BUTTON_H / 2);
+      ctx.fill();
+    }
+    this.drawVisInfo(infoActive);
+  }
+
+  /** "Name · Author" in the LCD label; just the name when there is no author. */
+  private drawVisInfo(active: boolean) {
+    const ctx = this.ctx;
+    const { name, author, link } = this.view.visual;
+    if (!name) return;
+    const { x, y, w } = VIS_INFO;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x - 1, VIS_BUTTON_Y, w + 2, VIS_BUTTON_H);
+    ctx.clip();
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+
+    ctx.font = `bold 8.5px ${FONT_UI}`;
+    const shownName = this.fit(name, w, true);
+    const nameW = ctx.measureText(shownName).width;
+    ctx.fillStyle = active ? '#c9ecff' : '#8fc4ff';
+    ctx.fillText(shownName, x, y);
+    let end = x + nameW;
+
+    if (author && shownName === name) {
+      ctx.font = `8.5px ${FONT_UI}`;
+      const room = w - nameW;
+      const shownAuthor = this.fit(` · ${author}`, room, false);
+      if (shownAuthor.length > 3) {
+        ctx.fillStyle = active ? '#9fc4ec' : '#5b87bd';
+        ctx.fillText(shownAuthor, end, y);
+        end += ctx.measureText(shownAuthor).width;
+      }
+    }
+
+    // Underline on hover: the label is a link.
+    if (active && link) {
+      ctx.fillStyle = '#c9ecff';
+      ctx.fillRect(x, y + 1.5, end - x, 0.6);
+    }
+    ctx.restore();
+  }
+
+  // ------------------------------------------------------------------ playlist
+
+  private drawPlaylist() {
+    const ctx = this.ctx;
+    const v = this.view;
+    const p = PLAYLIST;
+    const scroll = clamp(v.scroll, 0, maxScroll(v, p.rowHeight, p.viewHeight));
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(p.clip.x, p.clip.y, p.clip.w, p.clip.h);
+    ctx.clip();
+    ctx.font = `12px ${FONT_UI}`;
+    ctx.textBaseline = 'alphabetic';
+
+    const first = Math.max(0, Math.floor(scroll / p.rowHeight));
+    const last = Math.min(v.tracks.length - 1, Math.ceil((scroll + p.viewHeight) / p.rowHeight));
+    for (let i = first; i <= last; i++) {
+      const track = v.tracks[i];
+      const y = p.firstRowY + i * p.rowHeight - scroll;
+      const isCurrent = i === v.current;
+      const id: HitId = { kind: 'row', index: i };
+      if (isCurrent) {
+        const g = ctx.createLinearGradient(0, y, 0, y + p.rowHeight);
+        g.addColorStop(0, '#6f93c6');
+        g.addColorStop(1, '#46699c');
+        ctx.fillStyle = g;
+        ctx.fillRect(p.clip.x, y, p.clip.w, p.rowHeight);
+      } else if (sameHit(v.hover, id)) {
+        ctx.fillStyle = 'rgba(160, 200, 255, 0.12)';
+        ctx.fillRect(p.clip.x, y, p.clip.w, p.rowHeight);
+      }
+      ctx.font = `${isCurrent ? 'bold ' : ''}12px ${FONT_UI}`;
+      ctx.fillStyle = v.failed.has(i) ? '#6c7f99' : isCurrent ? '#ffffff' : '#d9e6f5';
+      const len = formatLength(track.duration);
+      ctx.textAlign = 'right';
+      ctx.fillText(len, p.durationX, y + 13);
+      const lenW = ctx.measureText(len).width;
+      ctx.textAlign = 'left';
+      const label = `${i + 1}. ${trackLabel(track)}`;
+      ctx.fillText(this.fit(label, p.durationX - lenW - 10 - p.textX, isCurrent), p.textX, y + 13);
+    }
+    ctx.restore();
+
+    // Scroll thumb
+    const content = v.tracks.length * p.rowHeight;
+    const inner = p.scrollInner;
+    const thumbH = content > p.viewHeight ? Math.max(20, (inner.h * p.viewHeight) / content) : inner.h;
+    const ms = maxScroll(v, p.rowHeight, p.viewHeight);
+    const thumbY = inner.y + (ms > 0 ? ((inner.h - thumbH) * scroll) / ms : 0);
+    const active = sameHit(v.pressed, { kind: 'scroll' }) || sameHit(v.hover, { kind: 'scroll' });
+    ctx.globalAlpha = 0.85;
+    drawThumb(ctx, inner.x, thumbY, inner.w, thumbH, 3.5, active, false);
+    ctx.globalAlpha = 1;
+  }
+
+  /** Truncates with an ellipsis to fit `maxW` (cached). */
+  private fit(text: string, maxW: number, bold: boolean): string {
+    const key = `${this.ctx.font}|${bold ? 'b' : 'n'}|${maxW.toFixed(0)}|${text}`;
+    const hit = this.titleFit.get(key);
+    if (hit !== undefined) return hit;
+    const ctx = this.ctx;
+    let out = text;
+    if (ctx.measureText(text).width > maxW) {
+      let lo = 0;
+      let hi = text.length;
+      while (lo < hi) {
+        const mid = (lo + hi + 1) >> 1;
+        if (ctx.measureText(text.slice(0, mid) + '…').width <= maxW) lo = mid;
+        else hi = mid - 1;
+      }
+      out = text.slice(0, lo).trimEnd() + '…';
+    }
+    this.titleFit.set(key, out);
+    return out;
+  }
+
+  // ------------------------------------------------------------------ footer & focus
+
+  private drawFooter() {
+    const ctx = this.ctx;
+    const v = this.view;
+    ctx.font = `11px ${FONT_UI}`;
+    ctx.fillStyle = '#2a3440';
+    ctx.textAlign = 'left';
+    ctx.fillText(`Tracks: ${v.tracks.length}`, FOOTER.countX, FOOTER.y);
+    const total = v.tracks.reduce((a, t) => a + t.duration, 0);
+    ctx.textAlign = 'right';
+    ctx.fillText(`Total: ${formatLength(total)}`, FOOTER.totalX, FOOTER.y);
+    ctx.textAlign = 'left';
+  }
+
+  private drawFocus() {
+    const f = this.view.focus;
+    if (!f) return;
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.strokeStyle = '#ffb347';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([3, 2]);
+    ctx.beginPath();
+    if (f.kind === 'button') {
+      const b = BUTTONS.find((b) => b.id === f.id)!;
+      ctx.arc(b.cx, b.cy, BUTTON_RADIUS + 2, 0, Math.PI * 2);
+    } else if (f.kind === 'seek') {
+      ctx.rect(SEEK.hit.x, SEEK.hit.y + 3, SEEK.hit.w, SEEK.hit.h - 6);
+    } else if (f.kind === 'volume') {
+      ctx.rect(VOLUME.hit.x + 2, VOLUME.hit.y + 2, VOLUME.hit.w - 4, VOLUME.hit.h - 4);
+    } else if (f.kind === 'vis') {
+      const b = VIS_BUTTONS.find((b) => b.id === f.id)!;
+      roundRect(ctx, b.x - 2, VIS_BUTTON_Y - 2, b.w + 4, VIS_BUTTON_H + 4, b.id === 'info' ? 5 : VIS_BUTTON_H / 2 + 2);
+    } else if (f.kind === 'row') {
+      const y = PLAYLIST.firstRowY + f.index * PLAYLIST.rowHeight - this.view.scroll;
+      ctx.rect(PLAYLIST.clip.x + 1, y + 1, PLAYLIST.clip.w - 2, PLAYLIST.rowHeight - 2);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
+// ------------------------------------------------------------------ helpers
+
+function clamp(v: number, lo: number, hi: number) {
+  return Math.min(hi, Math.max(lo, v));
+}
+
+function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, Math.min(r, w / 2, h / 2));
+}
+
+function blueFill(ctx: CanvasRenderingContext2D, y0: number, y1: number) {
+  const g = ctx.createLinearGradient(0, y0, 0, y1);
+  g.addColorStop(0, '#8fc4ff');
+  g.addColorStop(1, '#2d6fd0');
+  return g;
+}
+
+function drawThumb(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number,
+  active: boolean,
+  stroke = true,
+) {
+  const g = ctx.createLinearGradient(0, y, 0, y + h);
+  g.addColorStop(0, '#ffffff');
+  g.addColorStop(0.5, active ? '#e4ecf5' : '#d7dde3');
+  g.addColorStop(1, active ? '#a9b9cc' : '#97a1ac');
+  ctx.fillStyle = g;
+  roundRect(ctx, x, y, w, h, r);
+  ctx.fill();
+  if (stroke) {
+    ctx.strokeStyle = active ? '#4a78b8' : '#6b7580';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+}

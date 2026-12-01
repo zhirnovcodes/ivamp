@@ -1,0 +1,11 @@
+# Cloudflare Pages headers (see docs/IVAMP.md §8)
+
+/tracks/*.mp3
+  Content-Type: audio/mpeg
+  Cache-Control: public, max-age=31536000, immutable
+
+/tracks/manifest.json
+  Cache-Control: public, max-age=300
+
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable

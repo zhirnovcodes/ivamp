@@ -1,0 +1,163 @@
+/**
+ * Accessible DOM mirror of the canvas: real buttons, range inputs and a track
+ * list, visually hidden. Focusing one draws a focus ring on the canvas.
+ */
+import type { Controller } from '../controller.ts';
+import type { VisualHost } from '../visuals/host.ts';
+import { BUTTONS, VIS_BUTTONS } from './layout.ts';
+import { formatLength, formatTime, trackLabel, type HitId } from './view-state.ts';
+import { scrollIntoView, visAction } from './input.ts';
+
+export interface A11yMirror {
+  element: HTMLElement;
+  update(): void;
+  destroy(): void;
+}
+
+export function createA11yMirror(c: Controller, vis: VisualHost, redraw: () => void): A11yMirror {
+  const v = c.view;
+  const root = document.createElement('div');
+  root.className = 'ivamp-sr';
+
+  const focusOn = (el: HTMLElement, hit: () => HitId) => {
+    el.addEventListener('focus', () => {
+      v.focus = hit();
+      if (v.focus.kind === 'row') scrollIntoView(v, v.focus.index);
+      redraw();
+    });
+    el.addEventListener('blur', () => {
+      v.focus = null;
+      redraw();
+    });
+  };
+
+  const transport = document.createElement('div');
+  transport.setAttribute('role', 'group');
+  transport.setAttribute('aria-label', 'Transport');
+  for (const b of BUTTONS) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = b.label;
+    btn.addEventListener('click', () => {
+      c.unlock();
+      ({ prev: () => c.prev(), play: () => c.play(), pause: () => c.pause(), stop: () => c.stop(), next: () => c.next() })[b.id]();
+    });
+    focusOn(btn, () => ({ kind: 'button', id: b.id }));
+    transport.append(btn);
+  }
+
+  const seek = document.createElement('input');
+  seek.type = 'range';
+  seek.min = '0';
+  seek.step = '1';
+  seek.setAttribute('aria-label', 'Seek');
+  seek.addEventListener('change', () => c.seek(Number(seek.value)));
+  focusOn(seek, () => ({ kind: 'seek' }));
+
+  const volume = document.createElement('input');
+  volume.type = 'range';
+  volume.min = '0';
+  volume.max = '100';
+  volume.step = '5';
+  volume.setAttribute('aria-label', 'Volume');
+  volume.addEventListener('input', () => c.setVolume(Number(volume.value) / 100));
+  focusOn(volume, () => ({ kind: 'volume' }));
+
+  const status = document.createElement('p');
+  status.setAttribute('aria-live', 'polite');
+
+  const list = document.createElement('ol');
+  list.setAttribute('aria-label', 'Playlist');
+
+  const visPanel = document.createElement('div');
+  visPanel.setAttribute('role', 'group');
+  visPanel.setAttribute('aria-label', 'Visuals');
+  let autoButton: HTMLButtonElement | null = null;
+  // Active visual: a link to its source, or plain text (an <a> without href isn't focusable).
+  const visInfo = document.createElement('a');
+  visInfo.target = '_blank';
+  visInfo.rel = 'noopener noreferrer';
+  focusOn(visInfo, () => ({ kind: 'vis', id: 'info' }));
+  let visKey = '';
+  for (const b of VIS_BUTTONS) {
+    if (b.id === 'info') {
+      visPanel.append(visInfo);
+      continue;
+    }
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = b.label;
+    if (b.id === 'auto') {
+      autoButton = btn;
+      btn.setAttribute('aria-pressed', 'false');
+    }
+    btn.addEventListener('click', () => visAction(vis, b.id));
+    focusOn(btn, () => ({ kind: 'vis', id: b.id }));
+    visPanel.append(btn);
+  }
+
+  root.append(status, transport, seek, volume, visPanel, list);
+
+  let listKey = '';
+  let lastStatus = '';
+  let lastSecond = -1;
+
+  function update() {
+    // Playlist (rebuilt only when tracks change)
+    const key = v.tracks.map((t) => t.id).join('|');
+    if (key !== listKey) {
+      listKey = key;
+      list.replaceChildren(
+        ...v.tracks.map((t, i) => {
+          const li = document.createElement('li');
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.textContent = `${trackLabel(t)} (${formatLength(t.duration)})`;
+          btn.addEventListener('click', () => c.playTrack(i));
+          focusOn(btn, () => ({ kind: 'row', index: i }));
+          li.append(btn);
+          return li;
+        }),
+      );
+    }
+    list.querySelectorAll('button').forEach((b, i) => {
+      if (i === v.current) b.setAttribute('aria-current', 'true');
+      else b.removeAttribute('aria-current');
+    });
+
+    // Sliders: update at most once per second of playback to keep AT quiet.
+    const sec = Math.floor(v.position);
+    const max = String(Math.floor(v.duration || v.tracks[v.current]?.duration || 0));
+    if ((sec !== lastSecond || max !== seek.max) && document.activeElement !== seek) {
+      lastSecond = sec;
+      seek.max = max;
+      seek.value = String(sec);
+      seek.setAttribute('aria-valuetext', formatTime(v.position));
+    }
+    if (document.activeElement !== volume) volume.value = String(Math.round(v.volume * 100));
+    autoButton?.setAttribute('aria-pressed', String(v.visualAuto));
+    const { name, author, link } = v.visual;
+    const vk = `${name}|${author}|${link}`;
+    if (vk !== visKey) {
+      visKey = vk;
+      const text = `Visual: ${name}${author ? ` by ${author}` : ''}`;
+      if (link) {
+        visInfo.href = link;
+        visInfo.textContent = `${text} (opens source in a new tab)`;
+      } else {
+        visInfo.removeAttribute('href');
+        visInfo.textContent = text;
+      }
+    }
+
+    const track = v.tracks[v.current];
+    const s = track ? `${v.loading ? 'Loading' : v.state === 'playing' ? 'Playing' : v.state === 'paused' ? 'Paused' : 'Stopped'}: ${trackLabel(track)}` : 'No tracks';
+    if (s !== lastStatus) {
+      lastStatus = s;
+      status.textContent = s;
+    }
+  }
+
+  update();
+  return { element: root, update, destroy: () => root.remove() };
+}

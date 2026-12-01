@@ -1,0 +1,24 @@
+{
+  "name": "ivamp",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "manifest": "node scripts/build-manifest.ts",
+    "dev": "npm run manifest && vite",
+    "build": "npm run manifest && tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "node scripts/test.mjs run",
+    "typecheck": "tsc --noEmit",
+    "add-track": "node scripts/add-track.ts"
+  },
+  "dependencies": {
+    "mpg123-decoder": "^1.0.3"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2"
+  }
+}
