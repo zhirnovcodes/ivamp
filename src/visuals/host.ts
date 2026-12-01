@@ -9,6 +9,8 @@ import { VISUALS } from './registry.ts';
 import type { ScreenSize, SpectrumData, Visual, VisualDefinition } from './types.ts';
 
 export const AUTO_SWITCH_MS = 5000;
+/** RANDOM / PLAY RND never show a visual again until this many others have been shown. */
+export const RANDOM_NO_REPEAT = 8;
 /** How long the "double click to exit fullscreen" hint stays up after a single click. */
 export const EXIT_HINT_MS = 3000;
 
@@ -34,6 +36,8 @@ export class VisualHost {
   private readonly opts: VisualHostOptions;
   private readonly feed = new SpectrumFeed();
   private index = 0;
+  /** Indices of the most recently shown visuals, newest last (at most RANDOM_NO_REPEAT). */
+  private recent: number[] = [];
   private auto = false;
   private autoTimer = 0;
   private visible = true;
@@ -54,6 +58,7 @@ export class VisualHost {
     } catch {
       /* storage unavailable */
     }
+    this.remember(this.index);
     this.slotObserver = new ResizeObserver(() => this.replay());
     this.slotObserver.observe(opts.slot);
     opts.slot.addEventListener('dblclick', this.onSlotDblClick);
@@ -103,12 +108,15 @@ export class VisualHost {
     this.select((this.index - 1 + this.visuals.length) % this.visuals.length);
   }
 
+  /** Picks a visual not among the last RANDOM_NO_REPEAT shown (fewer when the list is short). */
   random() {
     const n = this.visuals.length;
     if (n < 2) return;
-    let i = this.index;
-    while (i === this.index) i = Math.floor(Math.random() * n);
-    this.select(i);
+    const blocked = new Set(this.recent.slice(-Math.min(RANDOM_NO_REPEAT, n - 1)));
+    blocked.add(this.index);
+    const pool: number[] = [];
+    for (let i = 0; i < n; i++) if (!blocked.has(i)) pool.push(i);
+    this.select(pool[Math.floor(Math.random() * pool.length)]);
   }
 
   toggleAuto() {
@@ -203,6 +211,7 @@ export class VisualHost {
   private select(i: number) {
     if (i === this.index && this.current) return;
     this.index = i;
+    this.remember(i);
     try {
       localStorage.setItem('ivamp.visual', this.visuals[i].id);
     } catch {
@@ -210,6 +219,13 @@ export class VisualHost {
     }
     this.start();
     this.opts.onChange();
+  }
+
+  private remember(i: number) {
+    const at = this.recent.indexOf(i);
+    if (at >= 0) this.recent.splice(at, 1);
+    this.recent.push(i);
+    if (this.recent.length > RANDOM_NO_REPEAT) this.recent.shift();
   }
 
   /** (Re)create the current visual in the right place. */
