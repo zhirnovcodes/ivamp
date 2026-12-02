@@ -12,6 +12,7 @@ import {
   SEEK,
   TICKER,
   VIS_BUTTONS,
+  VIS_HIT_PAD,
   VOLUME,
   WIDTH,
   inRect,
@@ -25,7 +26,8 @@ export function hitTest(v: ViewState, x: number, y: number): HitId | null {
   }
   for (const b of VIS_BUTTONS) {
     if (b.id === 'info' && !v.visual.link) continue; // name without a link is just a label
-    if (inRect(b, x, y)) return { kind: 'vis', id: b.id };
+    const pad = b.id === 'info' ? 0 : VIS_HIT_PAD;
+    if (inRect({ x: b.x, y: b.y - pad, w: b.w, h: b.h + 2 * pad }, x, y)) return { kind: 'vis', id: b.id };
   }
   for (const l of LINKS) {
     if (inRect(l, x, y)) return { kind: 'link', id: l.id };

@@ -11,10 +11,10 @@
     data-layer="static"   → chrome/frame, can be pre-rendered once to an offscreen canvas
     data-layer="dynamic"  → redrawn every frame from audio-thread state (time, bands, position…)
     data-layer="visual"   → drawn by the active visual (the spectrum screen); stripped from the static layer
-    data-m-ATTR="…"       → value of ATTR in the mobile layout (?mobile=true, 424 x 794); applied by src/ui/frame.ts
+    data-m-ATTR="…"       → value of ATTR in the mobile layout (?mobile=true, 424 x 784); applied by src/ui/frame.ts
     data-hit="…"          → interactive hit region (see docs/IVAMP.md § Layout map)
 -->
-<svg xmlns="http://www.w3.org/2000/svg" width="424" height="714" viewBox="0 0 424 714" data-m-viewBox="0 0 424 794">
+<svg xmlns="http://www.w3.org/2000/svg" width="424" height="714" viewBox="0 0 424 714" data-m-viewBox="0 0 424 784">
   <defs>
     <!-- Brushed metal body -->
     <linearGradient id="metal" x1="0" y1="0" x2="0" y2="1">
@@ -120,7 +120,7 @@
       <stop offset="0.94" stop-color="#b7c0c9"/>
       <stop offset="1" stop-color="#8b96a2"/>
     </linearGradient>
-    <linearGradient id="deckShade" gradientUnits="userSpaceOnUse" x1="0" y1="214" x2="0" y2="420" data-m-y2="474">
+    <linearGradient id="deckShade" gradientUnits="userSpaceOnUse" x1="0" y1="214" x2="0" y2="420" data-m-y2="464">
       <stop offset="0" stop-color="#0a121c" stop-opacity="0.75"/>
       <stop offset="0.025" stop-color="#0a121c" stop-opacity="0.35"/>
       <stop offset="0.07" stop-color="#0a121c" stop-opacity="0"/>
@@ -198,12 +198,12 @@
   <g id="visual-panel" transform="translate(0 -18)" data-m-transform="translate(0 8)">
     <g id="visual-body" data-layer="static">
       <!-- Visible between y = 214 and 420; the rest is hidden under the other panels. -->
-      <rect x="22.5" y="204.5" width="379" height="226" data-m-height="280" fill="url(#deck)" stroke="#3f4a56" filter="url(#panelShadow)"/>
-      <path d="M23.5 205 V430 M400.5 205 V430" data-m-d="M23.5 205 V484 M400.5 205 V484" stroke="#ffffff" stroke-opacity="0.6"/>
+      <rect x="22.5" y="204.5" width="379" height="226" data-m-height="270" fill="url(#deck)" stroke="#3f4a56" filter="url(#panelShadow)"/>
+      <path d="M23.5 205 V430 M400.5 205 V430" data-m-d="M23.5 205 V474 M400.5 205 V474" stroke="#ffffff" stroke-opacity="0.6"/>
       <!-- guide grooves running under both panels -->
-      <path d="M28 205 V430 M396 205 V430" data-m-d="M28 205 V484 M396 205 V484" stroke="#3b4550" stroke-width="2"/>
-      <path d="M29.5 205 V430 M397.5 205 V430" data-m-d="M29.5 205 V484 M397.5 205 V484" stroke="#ffffff" stroke-opacity="0.6"/>
-      <rect x="22" y="214" width="380" height="206" data-m-height="260" fill="url(#deckShade)"/>
+      <path d="M28 205 V430 M396 205 V430" data-m-d="M28 205 V474 M396 205 V474" stroke="#3b4550" stroke-width="2"/>
+      <path d="M29.5 205 V430 M397.5 205 V430" data-m-d="M29.5 205 V474 M397.5 205 V474" stroke="#ffffff" stroke-opacity="0.6"/>
+      <rect x="22" y="214" width="380" height="206" data-m-height="250" fill="url(#deckShade)"/>
     </g>
 
   <!-- ============ SPECTRUM (16 bands, read-only) ============ -->
@@ -287,26 +287,26 @@
   <g id="visual-controls">
     <g data-layer="static">
       <g fill="#929daa" filter="url(#cavity)">
-        <rect x="219" y="388" width="135" height="20" rx="10" data-m-x="34" data-m-y="424" data-m-width="256" data-m-height="38" data-m-rx="19"/>
-        <rect x="362" y="388" width="28" height="20" rx="10" data-m-x="298" data-m-y="424" data-m-width="92" data-m-height="38" data-m-rx="19"/>
+        <rect x="219" y="388" width="135" height="20" rx="10" data-m-x="84" data-m-y="424" data-m-width="182" data-m-height="28" data-m-rx="14"/>
+        <rect x="362" y="388" width="28" height="20" rx="10" data-m-x="274" data-m-y="424" data-m-width="66" data-m-height="28" data-m-rx="14"/>
       </g>
-      <g font-family="Tahoma, Verdana, sans-serif" font-size="8.5" data-m-font-size="13" font-weight="bold" letter-spacing="0.8" fill="#2a3440" text-anchor="middle">
+      <g font-family="Tahoma, Verdana, sans-serif" font-size="8.5" data-m-font-size="11" font-weight="bold" letter-spacing="0.8" fill="#2a3440" text-anchor="middle">
         <!-- Visual name / author label (text is dynamic). Clicking it opens the visual's source. -->
         <g id="vis-info" data-hit="vis-info">
           <rect x="34" y="389" width="177" height="18" rx="4" data-m-y="388" data-m-width="356" data-m-height="28" fill="url(#lcd)" filter="url(#cavity)"/>
         </g>
         <g id="vis-next" data-hit="vis-next">
-          <rect x="221" y="390" width="56" height="16" rx="8" data-m-x="36" data-m-y="426" data-m-width="108" data-m-height="34" data-m-rx="17" fill="url(#thumb)" stroke="#5b6570" stroke-width="0.8" filter="url(#raised)"/>
-          <text x="249" y="401.5" data-m-x="90" data-m-y="447.7">NEXT</text>
+          <rect x="221" y="390" width="56" height="16" rx="8" data-m-x="86" data-m-y="426" data-m-width="76" data-m-height="24" data-m-rx="12" fill="url(#thumb)" stroke="#5b6570" stroke-width="0.8" filter="url(#raised)"/>
+          <text x="249" y="401.5" data-m-x="124" data-m-y="442">NEXT</text>
         </g>
         <g id="vis-auto" data-hit="vis-auto">
-          <rect x="280" y="390" width="72" height="16" rx="8" data-m-x="148" data-m-y="426" data-m-width="140" data-m-height="34" data-m-rx="17" fill="url(#thumb)" stroke="#5b6570" stroke-width="0.8" filter="url(#raised)"/>
-          <circle cx="290" cy="398" r="3" data-m-cx="170" data-m-cy="443" data-m-r="5" fill="#3a4a5c" stroke="#59646f" stroke-width="0.6"/>
-          <text x="323" y="401.5" data-m-x="227" data-m-y="447.7">PLAY RND</text>
+          <rect x="280" y="390" width="72" height="16" rx="8" data-m-x="166" data-m-y="426" data-m-width="98" data-m-height="24" data-m-rx="12" fill="url(#thumb)" stroke="#5b6570" stroke-width="0.8" filter="url(#raised)"/>
+          <circle cx="290" cy="398" r="3" data-m-cx="180" data-m-cy="438" data-m-r="4" fill="#3a4a5c" stroke="#59646f" stroke-width="0.6"/>
+          <text x="323" y="401.5" data-m-x="223" data-m-y="442">PLAY RND</text>
         </g>
         <g id="vis-fullscreen" data-hit="vis-fullscreen">
-          <rect x="364" y="390" width="24" height="16" rx="8" data-m-x="300" data-m-y="426" data-m-width="88" data-m-height="34" data-m-rx="17" fill="url(#thumb)" stroke="#5b6570" stroke-width="0.8" filter="url(#raised)"/>
-          <path data-m-transform="translate(344 443) scale(1.6) translate(-376 -398)" d="M371 396 v-3 h3 M378 393 h3 v3 M381 400 v3 h-3 M374 403 h-3 v-3" fill="none" stroke="#2a3440" stroke-width="1.2"/>
+          <rect x="364" y="390" width="24" height="16" rx="8" data-m-x="276" data-m-y="426" data-m-width="62" data-m-height="24" data-m-rx="12" fill="url(#thumb)" stroke="#5b6570" stroke-width="0.8" filter="url(#raised)"/>
+          <path data-m-transform="translate(307 438) scale(1.2) translate(-376 -398)" d="M371 396 v-3 h3 M378 393 h3 v3 M381 400 v3 h-3 M374 403 h-3 v-3" fill="none" stroke="#2a3440" stroke-width="1.2"/>
         </g>
       </g>
     </g>
@@ -437,7 +437,7 @@
 
   <!-- ==================== PLAYLIST PANEL ==================== -->
   <!-- Moved up 24px; layout.ts has the final coordinates. -->
-  <g id="playlist-panel" transform="translate(0 -24)" data-m-transform="translate(0 56)">
+  <g id="playlist-panel" transform="translate(0 -24)" data-m-transform="translate(0 46)">
     <g id="playlist-body" data-layer="static">
       <rect x="12.5" y="426.5" width="399" height="297" rx="12" fill="url(#panelRim)" stroke="#3f4a56" filter="url(#panelShadow)"/>
       <rect x="13.6" y="427.6" width="396.8" height="294.8" rx="11" fill="none" stroke="url(#rimLight)" stroke-width="1.2"/>
@@ -498,7 +498,7 @@
 
   <!-- ============ LINKS (bottom of the playlist panel, final coordinates) ============ -->
   <!-- Brand glyphs from Simple Icons (CC0), 24x24 viewBox. Buttons open in a new tab. -->
-  <g id="links-panel" data-m-transform="translate(0 80)">
+  <g id="links-panel" data-m-transform="translate(0 70)">
     <g id="links" data-layer="static">
       <g fill="#929daa" filter="url(#cavity)">
         <rect x="24" y="648" width="266" height="38" rx="11"/>

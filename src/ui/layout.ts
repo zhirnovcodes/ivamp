@@ -15,7 +15,7 @@ export const MOBILE = typeof location !== 'undefined' && isMobileUrl(location.se
 
 /** How far things below the running line / below the visual controls move down. */
 const DY_LCD = MOBILE ? 26 : 0;
-const DY_LIST = MOBILE ? 80 : 0;
+const DY_LIST = MOBILE ? 70 : 0;
 
 export const WIDTH = 424;
 export const HEIGHT = 714 + DY_LIST;
@@ -80,15 +80,17 @@ export type VisButtonId = 'info' | 'next' | 'auto' | 'fullscreen';
  */
 export const VIS_BUTTONS: Array<Rect & { id: VisButtonId; label: string }> = [
   { id: 'info', ...(MOBILE ? { x: 34, y: 396, w: 356, h: 28 } : { x: 34, y: 372, w: 177, h: 16 }), label: 'Open visual source' },
-  { id: 'next', ...(MOBILE ? { x: 36, y: 434, w: 108, h: 34 } : { x: 221, y: 372, w: 56, h: 16 }), label: 'Next random visual' },
+  { id: 'next', ...(MOBILE ? { x: 86, y: 434, w: 76, h: 24 } : { x: 221, y: 372, w: 56, h: 16 }), label: 'Next random visual' },
   {
     id: 'auto',
-    ...(MOBILE ? { x: 148, y: 434, w: 140, h: 34 } : { x: 280, y: 372, w: 72, h: 16 }),
+    ...(MOBILE ? { x: 166, y: 434, w: 98, h: 24 } : { x: 280, y: 372, w: 72, h: 16 }),
     label: 'Play random visuals (change every 5 seconds)',
   },
-  { id: 'fullscreen', ...(MOBILE ? { x: 300, y: 434, w: 88, h: 34 } : { x: 364, y: 372, w: 24, h: 16 }), label: 'Fullscreen visual' },
+  { id: 'fullscreen', ...(MOBILE ? { x: 276, y: 434, w: 62, h: 24 } : { x: 364, y: 372, w: 24, h: 16 }), label: 'Fullscreen visual' },
 ];
-export const VIS_AUTO_LED = MOBILE ? { cx: 170, cy: 451, r: 5 } : { cx: 290, cy: 380, r: 3 };
+/** Extra touch area above and below the buttons (not the `info` label). */
+export const VIS_HIT_PAD = MOBILE ? 8 : 0;
+export const VIS_AUTO_LED = MOBILE ? { cx: 180, cy: 446, r: 4 } : { cx: 290, cy: 380, r: 3 };
 /** Text inside the `info` label. */
 export const VIS_INFO = MOBILE ? { x: 42, y: 414.5, w: 340, fontSize: 13 } : { x: 40, y: 383.5, w: 165, fontSize: 8.5 };
 
