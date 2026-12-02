@@ -1,25 +1,24 @@
 /**
- * Runs the active visual on the player's small screen or in fullscreen.
- * Owns the visual list position, RANDOM, PLAY RND (auto-switch every 5 s)
- * and the fullscreen view. Only one visual instance runs at a time.
+ * Runs Butterchurn (MilkDrop) on the player's small screen or in fullscreen.
+ * Owns the preset order, NEXT, PLAY RND (auto-switch every 5 s) and the fullscreen
+ * view. There is one canvas and one visualizer; the canvas moves between the two.
+ * Butterchurn and the presets are loaded lazily, so they don't delay the player.
  */
-import { BAND_FREQS, BAND_COUNT } from '../shared/constants.ts';
-import type { ViewState } from '../ui/view-state.ts';
-import { VISUALS } from './registry.ts';
-import type { ScreenSize, SpectrumData, Visual, VisualDefinition } from './types.ts';
+import type { Visualizer } from 'butterchurn';
+import { PresetDeck, presetInfo, type PresetInfo } from './presets.ts';
 
 export const AUTO_SWITCH_MS = 5000;
-/** RANDOM / PLAY RND never show a visual again until this many others have been shown. */
-export const RANDOM_NO_REPEAT = 8;
+/** Cross-fade between presets, seconds. */
+export const BLEND_SEC = 1.5;
+/** Longest side of the backing store; larger (fullscreen) views are upscaled. */
+export const MAX_RENDER_SIDE = 1920;
 /** How long the "double click to exit fullscreen" hint stays up after a single click. */
 export const EXIT_HINT_MS = 3000;
 
-/** Mutable implementation of the read-only SpectrumData handed to visuals. */
-class SpectrumFeed implements SpectrumData {
-  bands = new Float32Array(BAND_COUNT);
-  frequencies: readonly number[] = BAND_FREQS;
-  position = 0;
-  playing = false;
+/** The audio graph node the visuals listen to. */
+export interface AudioTap {
+  ctx: AudioContext;
+  node: AudioNode;
 }
 
 export interface VisualHostOptions {
@@ -27,53 +26,78 @@ export interface VisualHostOptions {
   slot: HTMLElement;
   /** Element the fullscreen view is appended to. */
   fullscreenParent: HTMLElement;
-  /** Called when the index / auto / fullscreen state changes (redraw the panel). */
+  /** Called when the preset / auto / fullscreen state changes (redraw the panel). */
   onChange(): void;
 }
 
+/** Both packages are UMD: depending on the bundler the API sits one or two `default`s deep. */
+function unwrap<T>(m: { default: T }): T {
+  const d = m.default as T & { default?: T };
+  return d.default ?? d;
+}
+
 export class VisualHost {
-  readonly visuals: VisualDefinition[];
   private readonly opts: VisualHostOptions;
-  private readonly feed = new SpectrumFeed();
-  private index = 0;
-  /** Indices of the most recently shown visuals, newest last (at most RANDOM_NO_REPEAT). */
-  private recent: number[] = [];
+  private readonly canvas = document.createElement('canvas');
+  private create: (() => Visualizer) | null = null;
+  private visualizer: Visualizer | null = null;
+  private tap: AudioTap | null = null;
+  private presets: Record<string, object> = {};
+  private deck = new PresetDeck([]);
+  private preset: string | undefined;
+  private status = 'Loading visuals…';
+  private raf = 0;
   private auto = false;
   private autoTimer = 0;
   private visible = true;
+  private destroyed = false;
 
-  private current: { visual: Visual; canvas: HTMLCanvasElement; where: 'slot' | 'fullscreen' } | null = null;
   private fullscreen: HTMLElement | null = null;
   private hintTimer = 0;
   private readonly slotObserver: ResizeObserver;
   private fsObserver: ResizeObserver | null = null;
 
-  constructor(opts: VisualHostOptions, visuals: VisualDefinition[] = VISUALS) {
+  constructor(opts: VisualHostOptions) {
     this.opts = opts;
-    this.visuals = visuals;
-    try {
-      const saved = localStorage.getItem('ivamp.visual');
-      const i = visuals.findIndex((v) => v.id === saved);
-      if (i >= 0) this.index = i;
-    } catch {
-      /* storage unavailable */
-    }
-    this.remember(this.index);
-    this.slotObserver = new ResizeObserver(() => this.replay());
+    this.canvas.className = 'ivamp-visual';
+    opts.slot.append(this.canvas);
+    this.slotObserver = new ResizeObserver(() => this.resize());
     this.slotObserver.observe(opts.slot);
     opts.slot.addEventListener('dblclick', this.onSlotDblClick);
     document.addEventListener('fullscreenchange', this.onFullscreenChange);
-    this.start();
+    this.canvas.addEventListener('webglcontextlost', this.onContextLost);
+    this.canvas.addEventListener('webglcontextrestored', this.onContextRestored);
+  }
+
+  /** Loads Butterchurn and starts the first preset, listening to `source`. */
+  async init(source: Promise<AudioTap>): Promise<void> {
+    try {
+      const [tap, butterchurn, pack] = await Promise.all([source, import('butterchurn'), import('butterchurn-presets')]);
+      if (this.destroyed) return;
+      this.tap = tap;
+      this.presets = unwrap(pack).getPresets();
+      this.deck = new PresetDeck(Object.keys(this.presets));
+      this.create = () => {
+        const { width, height } = this.renderSize();
+        return unwrap(butterchurn).createVisualizer(tap.ctx, this.canvas, { width, height, pixelRatio: 1 });
+      };
+      this.build();
+      this.next();
+    } catch (e) {
+      this.halt();
+      this.visualizer = null;
+      this.preset = undefined;
+      this.status = 'Visuals unavailable';
+      console.warn('[ivamp] visuals could not start (WebGL2 is required)', e);
+      if (!this.destroyed) this.opts.onChange();
+    }
   }
 
   // ------------------------------------------------------------- state for the UI
 
-  get name(): string {
-    return this.visuals[this.index]?.name ?? '';
-  }
-  /** The active visual's definition (name, author, link). */
-  get definition(): VisualDefinition | undefined {
-    return this.visuals[this.index];
+  /** The active preset's name, author and source link, or a status text. */
+  get info(): PresetInfo {
+    return this.preset === undefined ? { name: this.status, author: '', link: '' } : presetInfo(this.preset);
   }
   get autoRandom(): boolean {
     return this.auto;
@@ -82,53 +106,39 @@ export class VisualHost {
     return this.fullscreen !== null;
   }
 
-  /** Copy the latest audio-thread status into the live SpectrumData. */
-  sync(view: ViewState) {
-    this.feed.bands.set(view.bands);
-    this.feed.position = view.position;
-    this.feed.playing = view.state === 'playing';
-  }
-
   /** Stop rendering while the player is off-screen / the tab is hidden (fullscreen keeps running). */
   setVisible(visible: boolean) {
-    if (visible === this.visible) return;
     this.visible = visible;
-    if (this.fullscreen) return;
-    if (visible) this.start();
-    else this.halt();
+    this.start();
   }
 
   // ------------------------------------------------------------- panel actions
 
+  /** Cross-fades to the next preset of the random, repeat-free deck. */
   next() {
-    this.select((this.index + 1) % this.visuals.length);
-  }
-
-  prev() {
-    this.select((this.index - 1 + this.visuals.length) % this.visuals.length);
-  }
-
-  /** Picks a visual not among the last RANDOM_NO_REPEAT shown (fewer when the list is short). */
-  random() {
-    const n = this.visuals.length;
-    if (n < 2) return;
-    const blocked = new Set(this.recent.slice(-Math.min(RANDOM_NO_REPEAT, n - 1)));
-    blocked.add(this.index);
-    const pool: number[] = [];
-    for (let i = 0; i < n; i++) if (!blocked.has(i)) pool.push(i);
-    this.select(pool[Math.floor(Math.random() * pool.length)]);
+    if (!this.visualizer) return;
+    const name = this.deck.next();
+    if (name === undefined) return;
+    this.visualizer.loadPreset(this.presets[name], this.preset === undefined ? 0 : BLEND_SEC);
+    this.preset = name;
+    this.start();
+    this.opts.onChange();
   }
 
   toggleAuto() {
     this.auto = !this.auto;
     clearInterval(this.autoTimer);
-    if (this.auto) this.autoTimer = window.setInterval(() => this.random(), AUTO_SWITCH_MS);
+    if (this.auto) {
+      this.autoTimer = window.setInterval(() => {
+        if (this.raf) this.next(); // don't use up the deck while nobody is watching
+      }, AUTO_SWITCH_MS);
+    }
     this.opts.onChange();
   }
 
-  /** Opens the active visual's source link (if it has one) in a new tab. */
+  /** Opens the active preset's source in a new tab. */
   openSource() {
-    const link = this.definition?.link;
+    const { link } = this.info;
     if (link) window.open(link, '_blank', 'noopener,noreferrer');
   }
 
@@ -152,8 +162,10 @@ export class VisualHost {
     });
     this.opts.fullscreenParent.append(el);
     this.fullscreen = el;
-    this.fsObserver = new ResizeObserver(() => this.replay());
+    this.fsObserver = new ResizeObserver(() => this.resize());
     this.fsObserver.observe(el);
+    el.append(this.canvas);
+    this.resize();
     this.start();
     el.focus();
     // Real fullscreen where supported; otherwise the element stays a fixed viewport overlay.
@@ -169,15 +181,27 @@ export class VisualHost {
     this.fsObserver = null;
     clearTimeout(this.hintTimer);
     if (fullscreenElementFor(el) === el) document.exitFullscreen().catch(() => {});
+    this.opts.slot.append(this.canvas);
     el.remove();
+    this.resize();
     this.start();
     this.opts.onChange();
   }
 
   destroy() {
+    this.destroyed = true;
     clearInterval(this.autoTimer);
     clearTimeout(this.hintTimer);
     this.halt();
+    this.canvas.removeEventListener('webglcontextlost', this.onContextLost);
+    this.canvas.removeEventListener('webglcontextrestored', this.onContextRestored);
+    if (this.visualizer) {
+      if (this.tap) this.visualizer.disconnectAudio(this.tap.node);
+      // Butterchurn has no destroy(): drop its GPU resources with the context.
+      this.canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext();
+      this.visualizer = null;
+    }
+    this.canvas.remove();
     this.slotObserver.disconnect();
     this.fsObserver?.disconnect();
     this.fullscreen?.remove();
@@ -208,59 +232,56 @@ export class VisualHost {
     this.hintTimer = window.setTimeout(() => hint.classList.remove('is-visible'), EXIT_HINT_MS);
   }
 
-  private select(i: number) {
-    if (i === this.index && this.current) return;
-    this.index = i;
-    this.remember(i);
-    try {
-      localStorage.setItem('ivamp.visual', this.visuals[i].id);
-    } catch {
-      /* storage unavailable */
-    }
-    this.start();
-    this.opts.onChange();
+  /** (Re)create the visualizer on the canvas. */
+  private build() {
+    if (!this.create || !this.tap) return;
+    this.resize();
+    this.visualizer = this.create();
+    this.visualizer.connectAudio(this.tap.node);
   }
 
-  private remember(i: number) {
-    const at = this.recent.indexOf(i);
-    if (at >= 0) this.recent.splice(at, 1);
-    this.recent.push(i);
-    if (this.recent.length > RANDOM_NO_REPEAT) this.recent.shift();
-  }
-
-  /** (Re)create the current visual in the right place. */
+  /** Runs the render loop if there is something to show and someone to see it, else stops it. */
   private start() {
-    this.halt();
-    const def = this.visuals[this.index];
-    const where = this.fullscreen ? 'fullscreen' : 'slot';
-    if (!def || (where === 'slot' && !this.visible)) return;
-    const parent = where === 'fullscreen' ? this.fullscreen! : this.opts.slot;
-    const canvas = document.createElement('canvas');
-    canvas.className = 'ivamp-visual';
-    parent.append(canvas);
-    const visual = def.create(canvas);
-    this.current = { visual, canvas, where };
-    visual.play(this.sizeOf(parent), this.feed);
+    if (!this.visualizer || this.preset === undefined || (!this.visible && !this.fullscreen)) this.halt();
+    else if (!this.raf) this.raf = requestAnimationFrame(this.frame);
   }
 
   private halt() {
-    if (!this.current) return;
-    this.current.visual.stop();
-    this.current.canvas.remove();
-    this.current = null;
+    cancelAnimationFrame(this.raf);
+    this.raf = 0;
   }
 
-  private replay() {
-    const c = this.current;
-    if (!c) return;
-    const parent = c.where === 'fullscreen' ? this.fullscreen : this.opts.slot;
-    if (parent) c.visual.play(this.sizeOf(parent), this.feed);
+  private frame = () => {
+    this.raf = requestAnimationFrame(this.frame);
+    this.visualizer?.render();
+  };
+
+  private renderSize(): { width: number; height: number } {
+    const r = (this.fullscreen ?? this.opts.slot).getBoundingClientRect();
+    const scale = Math.min(window.devicePixelRatio || 1, MAX_RENDER_SIDE / Math.max(1, r.width, r.height));
+    return { width: Math.max(1, Math.round(r.width * scale)), height: Math.max(1, Math.round(r.height * scale)) };
   }
 
-  private sizeOf(el: HTMLElement): ScreenSize {
-    const r = el.getBoundingClientRect();
-    return { width: Math.max(1, r.width), height: Math.max(1, r.height), pixelRatio: window.devicePixelRatio || 1 };
+  private resize() {
+    const { width, height } = this.renderSize();
+    if (this.canvas.width === width && this.canvas.height === height) return;
+    this.canvas.width = width;
+    this.canvas.height = height;
+    this.visualizer?.setRendererSize(width, height);
   }
+
+  private onContextLost = (e: Event) => {
+    e.preventDefault(); // allow the browser to restore it
+    this.halt();
+    if (this.tap) this.visualizer?.disconnectAudio(this.tap.node);
+    this.visualizer = null;
+  };
+
+  private onContextRestored = () => {
+    this.build();
+    if (this.preset !== undefined) this.visualizer?.loadPreset(this.presets[this.preset], 0);
+    this.start();
+  };
 
   private onSlotDblClick = (e: MouseEvent) => {
     e.preventDefault();

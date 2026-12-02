@@ -16,8 +16,6 @@ import { Renderer } from './ui/renderer.ts';
 import { createViewState } from './ui/view-state.ts';
 import { VisualHost } from './visuals/host.ts';
 
-export type { Visual, VisualDefinition, ScreenSize, SpectrumData } from './visuals/types.ts';
-
 const pct = (v: number, of: number) => `${((v / of) * 100).toFixed(4)}%`;
 const S = VISUAL_SCREEN;
 
@@ -93,10 +91,8 @@ export function mount(container: HTMLElement | ShadowRoot, options: IvampOptions
   // `redraw` runs on every audio tick and UI change; it is only invoked after setup completes.
   const visuals: VisualHost = new VisualHost({ slot: screen, fullscreenParent: root, onChange: () => redraw() });
   const redraw = () => {
-    visuals.sync(view);
     view.visualAuto = visuals.autoRandom;
-    const def = visuals.definition;
-    view.visual = { name: def?.name ?? '', author: def?.author?.trim() ?? '', link: def?.link?.trim() ?? '' };
+    view.visual = visuals.info;
     renderer.invalidate();
     mirror?.update();
   };
@@ -138,7 +134,7 @@ export function mount(container: HTMLElement | ShadowRoot, options: IvampOptions
   document.addEventListener('visibilitychange', updateVisible);
 
   const detachInput = attachInput(canvas, root, controller, visuals, redraw);
-  void controller.init();
+  void visuals.init(controller.init());
 
   loadManifest(opts.manifestUrl, opts.baseUrl)
     .then((tracks) => {

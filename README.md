@@ -33,26 +33,22 @@ This copies the file in as `NN-author-song.mp3` (NN = playlist order) with the
 tags written; your original file isn't changed. The build fails if a track has
 no title/author tag or is over the size limit.
 
-## Visuals and shaders
+## Visuals
 
-The visual panel shows the active visual's name and author; clicking it opens
-the visual's source. Visuals without metadata show just their name.
+The visual screen runs [Butterchurn](https://github.com/jberg/butterchurn) (MilkDrop in
+WebGL2) with the 100 presets of the base `butterchurn-presets` pack (both MIT). Both are
+loaded lazily after the player. **NEXT** cross-fades to the next random preset; **PLAY RND**
+does so every 5 s.
 
-Third-party GLSL shaders live unmodified in `src/visuals/shaders/<author>/`
-next to their licence, and are listed with metadata (`name`, `author`, `link`,
-`license`, `dialect`) in [src/visuals/shader-library.ts](src/visuals/shader-library.ts).
-The wrapper ([src/visuals/shader-visual.ts](src/visuals/shader-visual.ts)) runs them
-on WebGL2 and feeds them audio values derived from the 16-band spectrum. It reads
-two dialects:
+Presets are dealt from a random list of 32 distinct ones (`DECK_SIZE` in
+[src/visuals/presets.ts](src/visuals/presets.ts)); when it runs out, a new list is drawn
+that shares nothing with the previous one.
 
-- `acidcam`: [lostjared/shaders](https://github.com/lostjared/shaders) style
-  (`time_f`, `amp_low`/`amp_mid`/`amp_high`/`amp_peak`/…, `samp`). `samp` gets a
-  generated pattern texture in place of the camera frame.
-- `shadertoy`: `mainImage()` with `iTime`, `iResolution` and a Shadertoy-style
-  audio texture in `iChannel0`. Note that Shadertoy shaders are CC BY-NC-SA unless
-  their author states otherwise.
+Presets have no metadata except their name ("Author - Title"). The panel shows title and
+author, and clicking it opens the preset's file in the butterchurn-presets repository.
 
-Included: *DispersionX Audio* and *Fractal Audio* by Jared Bruni (MIT).
+Butterchurn compiles preset equations with `new Function`, so a page with a
+Content-Security-Policy must allow `'unsafe-eval'` in `script-src`.
 
 ## Cloudflare Pages
 

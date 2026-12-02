@@ -16,7 +16,7 @@ export class AudioEngine {
   private ctx: AudioContext | null = null;
   private node: AudioWorkletNode | null = null;
   private worker: Worker | null = null;
-  private ready: Promise<void> | null = null;
+  private ready: Promise<{ ctx: AudioContext; node: AudioNode }> | null = null;
   private fetchAbort: AbortController | null = null;
   private volume = 0.75;
   private readonly events: EngineEvents;
@@ -26,7 +26,7 @@ export class AudioEngine {
   }
 
   /** Creates the audio graph. Safe to call before a user gesture (context starts suspended). */
-  init(): Promise<void> {
+  init(): Promise<{ ctx: AudioContext; node: AudioNode }> {
     if (this.ready) return this.ready;
     this.ready = (async () => {
       let ctx: AudioContext;
@@ -57,6 +57,7 @@ export class AudioEngine {
       node.port.postMessage({ type: 'connect', port: channel.port2 } satisfies MainToAudio, [channel.port2]);
       node.port.postMessage({ type: 'volume', value: this.volume } satisfies MainToAudio);
       this.node = node;
+      return { ctx, node };
     })();
     return this.ready;
   }

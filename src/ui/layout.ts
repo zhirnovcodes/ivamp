@@ -51,18 +51,16 @@ export const BUTTON_FACE_RADIUS = 15;
 /** Inner rect of the visual screen; the active visual's canvas is placed exactly here. */
 export const VISUAL_SCREEN: Rect & { radius: number } = { x: 14, y: 196, w: 372, h: 148, radius: 5 };
 
-export type VisButtonId = 'prev' | 'next' | 'info' | 'random' | 'auto' | 'fullscreen';
+export type VisButtonId = 'info' | 'next' | 'auto' | 'fullscreen';
 
 /**
- * Controls on the thin panel below the visual screen. Prev / next / fullscreen are
- * icon-only pills; `info` is the LCD label with the visual's name and author, which
- * opens the visual's source link when it has one.
+ * Controls on the thin panel below the visual screen. `info` is the LCD label with the
+ * preset's name and author, which opens the preset's source when it has one; `next`
+ * jumps to the next random preset.
  */
 export const VIS_BUTTONS: Array<{ id: VisButtonId; x: number; w: number; label: string }> = [
-  { id: 'prev', x: 18, w: 22, label: 'Previous visual' },
-  { id: 'next', x: 44, w: 22, label: 'Next visual' },
-  { id: 'info', x: 70, w: 148, label: 'Open visual source' },
-  { id: 'random', x: 222, w: 56, label: 'Random visual' },
+  { id: 'info', x: 18, w: 200, label: 'Open visual source' },
+  { id: 'next', x: 222, w: 56, label: 'Next random visual' },
   { id: 'auto', x: 282, w: 72, label: 'Play random visuals (change every 5 seconds)' },
   { id: 'fullscreen', x: 358, w: 24, label: 'Fullscreen visual' },
 ];
@@ -70,7 +68,7 @@ export const VIS_BUTTON_Y = 353;
 export const VIS_BUTTON_H = 16;
 export const VIS_AUTO_LED = { cx: 292, cy: 361, r: 3 };
 /** Text inside the `info` label. */
-export const VIS_INFO = { x: 75, y: 364.5, w: 138 };
+export const VIS_INFO = { x: 23, y: 364.5, w: 190 };
 
 /** Playlist and footer are 24 px lower than in the first mockup (visual panel above them). */
 const DY = 24;

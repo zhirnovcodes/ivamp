@@ -54,10 +54,8 @@ function clampScroll(v: ViewState, s: number) {
 /** Runs a visual-panel button. */
 export function visAction(vis: VisualHost, id: VisButtonId) {
   ({
-    prev: () => vis.prev(),
-    next: () => vis.next(),
     info: () => vis.openSource(),
-    random: () => vis.random(),
+    next: () => vis.next(),
     auto: () => vis.toggleAuto(),
     fullscreen: () => vis.toggleFullscreen(),
   })[id]();

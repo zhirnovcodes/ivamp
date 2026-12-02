@@ -13,6 +13,8 @@
     "add-track": "node scripts/add-track.ts"
   },
   "dependencies": {
+    "butterchurn": "^2.6.7",
+    "butterchurn-presets": "^2.4.7",
     "mpg123-decoder": "^1.0.3"
   },
   "devDependencies": {

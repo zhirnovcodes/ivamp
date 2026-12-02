@@ -16,9 +16,9 @@ Vector source: [`design/ivamp-frame.svg`](../design/ivamp-frame.svg) (400 × 664
 | Area | Behaviour |
 |---|---|
 | **LCD display** | Play-state icon (▶ / ❚❚ / ■), elapsed time `mm:ss`, total duration, `TRACK n / N`, scrolling track name (marquee when it doesn't fit). |
-| **Visual screen** | Shows the active visual (§6a). Default visual "Spectrum": 16 read-only bands (25 Hz … 20 kHz), segmented LED bars with falling peak caps, dB grid 0 … −48. Data comes from the audio thread. **Double-click** opens the visual fullscreen; single clicks do nothing. |
-| **Visual panel** | Thin strip below the screen: **PREV** / **NEXT** (cycle visuals), **RANDOM** (jump to a random other visual), **PLAY RND** toggle (LED; switches to a random visual every 5 s), **FULLSCREEN**. |
-| **Fullscreen** | A new full-viewport canvas running the current visual (browser fullscreen where available, fixed overlay otherwise). Close with Esc or double-click; a single click shows a small "double click to exit fullscreen" popup for 3 s. The small screen stops rendering while fullscreen is open. |
+| **Visual screen** | Butterchurn (MilkDrop) presets driven by the player's audio (§6a). **Double-click** opens the visual fullscreen; single clicks do nothing. |
+| **Visual panel** | Thin strip below the screen: preset name / author (opens its source), **NEXT** (next random preset), **PLAY RND** toggle (LED; next preset every 5 s), **FULLSCREEN**. |
+| **Fullscreen** | The visual canvas moved to a full-viewport view (browser fullscreen where available, fixed overlay otherwise). Close with Esc or double-click; a single click shows a small "double click to exit fullscreen" popup for 3 s. |
 | **Seek slider** | Shows playback position. Click or drag to seek; while dragging the LCD time previews the target, the seek is sent on release. |
 | **Transport** | Prev, Play, Pause, Stop, Next. Active state is highlighted (e.g. Play glows blue while playing). |
 | **Volume** | Horizontal slider 0–100 %, click or drag. Applied on the audio thread with a short ramp, so changes don't click. |
@@ -28,15 +28,15 @@ Vector source: [`design/ivamp-frame.svg`](../design/ivamp-frame.svg) (400 × 664
 
 ### Out of scope (by design)
 
-- No equaliser sliders or any way to change frequency gains — the spectrum view is display-only.
-- No kbps/kHz/stereo indicators, no presets, no DSP manager, no file upload by users. Only the existing Spectrum visual for now — shader visuals come later through the interface in §6a.
+- No equaliser sliders or any way to change frequency gains.
+- No kbps/kHz/stereo indicators, no equaliser presets, no DSP manager, no file upload by users.
 
 ### Prev / Next / end-of-track rules
 
 - **Next** at the last track wraps to the first.
 - **Prev** restarts the current track if more than 3 s have played, otherwise goes to the previous track.
 - When a track ends, the next one starts automatically. After the last track, playback stops (no repeat).
-- **Stop** resets the position to 0:00 and clears the spectrum. **Play** after Stop starts from 0:00, after Pause it resumes.
+- **Stop** resets the position to 0:00. **Play** after Stop starts from 0:00, after Pause it resumes.
 
 ---
 
@@ -163,9 +163,8 @@ All buffers (FFT scratch, window table, band ranges) are allocated once in the c
 - **Two layers:**
   - *Static layer* — everything marked `data-layer="static"` in the SVG (metal body, title bars, LCD panels, grooves, buttons, grid, labels). Drawn once to an `OffscreenCanvas` (or loaded from the SVG as an `Image`) and re-blitted each frame. Re-rendered only on resize/DPR change.
   - *Dynamic layer* — elements marked `data-layer="dynamic"`: time, duration, track index, marquee, seek fill + thumb, volume fill + thumb, button active/pressed states, visual-panel hover/pressed and PLAY RND LED, playlist rows, scroll thumb, footer.
-  - *Visual layer* — `data-layer="visual"` in the SVG (spectrum title, grid, labels, bars) is what the Spectrum visual draws; it is stripped from the static layer and rendered by the active visual into its own canvas placed over the screen (§6a).
+  - *Visual layer* — `data-layer="visual"` in the SVG (the old spectrum artwork) is a placeholder in the mockup; it is stripped from the static layer, and Butterchurn renders into its own canvas placed over the screen (§6a).
 - `requestAnimationFrame` loop draws the dynamic layer from the latest `tick`. When paused with nothing animating (bands at 0, no marquee, no drag), the loop goes idle and restarts on the next message or input.
-- **Peak caps:** held ~400 ms, then fall at ~60 % of full height per second; computed per frame by the Spectrum visual.
 - **Marquee:** scrolls at ~30 px/s only if the text is wider than the LCD; text drawn twice separated by `  ***  ` for a seamless loop.
 - **Buffering:** while `buffering` is true the time digits blink.
 - **Fonts:** currently system fonts (Tahoma/Verdana for UI, Consolas/Courier New for the LCD), the same stacks the SVG uses. *Planned:* bundle self-hosted `.woff2` fonts (loaded via `document.fonts.load()` before the first draw) so the canvas looks identical on every OS.
@@ -180,8 +179,8 @@ All buffers (FFT scratch, window table, band ranges) are allocated once in the c
 | Seek slider | groove `12, 126, 376×10`; thumb 28×14; hit area padded to `12, 120, 376×22` | `seek` |
 | Prev / Play / Pause / Stop / Next | circles r=17 at x = 32, 72, 112, 152, 192; y = 164 | `prev` `play` `pause` `stop` `next` |
 | Volume | groove `244, 160, 140×8`; thumb 14×18; hit `240, 152, 148×24` | `volume` |
-| Visual screen | panel `12, 194, 376×152`; visual canvas over the inner rect `14, 196, 372×148` (Spectrum: bar i at x = 49 + 21·i, w = 15, baseline y = 318, max h = 100) | dblclick → fullscreen |
-| Visual panel | strip `12, 350, 376×22`; pills y = 353, h = 16 (x / width): PREV `18/50`, NEXT `72/50`, RANDOM `126/62`, PLAY RND `192/76` (LED at 203, 361), FULLSCREEN `290/92` | `vis-prev` `vis-next` `vis-random` `vis-auto` `vis-fullscreen` |
+| Visual screen | panel `12, 194, 376×152`; visual canvas over the inner rect `14, 196, 372×148` | dblclick → fullscreen |
+| Visual panel | strip `12, 350, 376×22`; y = 353, h = 16 (x / width): label `18/200`, NEXT `222/56`, PLAY RND `282/72` (LED at 292, 361), FULLSCREEN `358/24` | `vis-info` `vis-next` `vis-auto` `vis-fullscreen` |
 | Playlist | list `12, 400, 376×224`; row i: y = 404 + 18·i, h = 18 (12 visible rows); scrollbar `375, 404, 9×216` | `track:i`, `scroll` |
 | Footer | `12, 630, 376×24` | — |
 
@@ -197,7 +196,7 @@ Hit-testing is a flat list of rects/circles checked in reverse draw order; point
 | Click playlist row | Open + play that track. |
 | Wheel over playlist | Scroll by rows. |
 | Double-click visual screen | Open fullscreen visual (double-click / Esc closes it). |
-| Visual panel pills | PREV / NEXT / RANDOM / PLAY RND toggle / FULLSCREEN. |
+| Visual panel | Preset label (opens source) / NEXT / PLAY RND toggle / FULLSCREEN. |
 | Keyboard (player focused) | `Space` play/pause, `←/→` seek ±5 s, `↑/↓` volume ±5 %, `N`/`P` next/prev. |
 
 ### Accessibility
@@ -208,35 +207,15 @@ A canvas is invisible to screen readers, so the component also renders a visuall
 
 ## 6a. Visuals
 
-The visual screen and the fullscreen view run **visuals**: plug-ins that draw into a canvas the host gives them. Shader visuals (WebGL2) are the goal; the only visual today is **Spectrum** (the original bars, 2D canvas). Source: `src/visuals/`.
+The visual screen and the fullscreen view run **Butterchurn** with the base `butterchurn-presets` pack (100 presets). Source: `src/visuals/`.
 
-```ts
-interface Visual {
-  /** Start rendering at `screen` size, reading `spectrum` every frame.
-   *  Called again (without stop) when the screen is resized. */
-  play(screen: ScreenSize, spectrum: SpectrumData): void;
-  /** Stop rendering and release GPU resources. The instance is not reused. */
-  stop(): void;
-}
-
-interface ScreenSize { width: number; height: number; pixelRatio: number }  // CSS px + DPR
-
-interface SpectrumData {                   // live object, updated in place ~30×/s
-  readonly bands: Float32Array;            // 16 levels, 0…1 (0 = −48 dB, 1 = 0 dB)
-  readonly frequencies: readonly number[]; // band centres, Hz
-  readonly position: number;               // seconds
-  readonly playing: boolean;
-}
-
-interface VisualDefinition { id: string; name: string; create(canvas: HTMLCanvasElement): Visual }
-```
-
-- **Registry:** `src/visuals/registry.ts` lists the definitions in PREV/NEXT order; add a visual by appending to it.
-- **Host** (`src/visuals/host.ts`): creates a **fresh canvas** per visual instance (so each visual may pick its own context type), calls `create(canvas)` then `play(...)`, and `stop()` + removes the canvas when switching, closing fullscreen, or when the player goes off-screen / the tab is hidden. Resizes call `play()` again with the new size. Only one instance runs at a time.
-- **Render loop:** each visual owns its `requestAnimationFrame` loop between `play` and `stop`.
-- **Data path:** audio-thread `tick` → controller → host copies bands/position/state into the live `SpectrumData`.
-- **PLAY RND:** `setInterval` of 5 s calling RANDOM; RANDOM never picks the current visual (no-op with a single visual).
-- **Persistence:** the selected visual id is stored in `localStorage` (`ivamp.visual`).
+- **Host** (`host.ts`): one canvas and one visualizer; the canvas moves between the small screen and the fullscreen view, so the preset keeps running. The render loop stops when the player is off-screen or the tab is hidden. The backing store is capped at 1920 px on its longest side.
+- **Loading:** both packages are dynamic imports, fetched after the player is set up. Without WebGL2 the panel shows "Visuals unavailable" and the player works as usual.
+- **Data path:** the worklet node is connected to Butterchurn's own analysers (post-volume signal).
+- **Order** (`presets.ts`): a random list of 32 distinct presets; when used up, a new list is drawn that shares nothing with the previous one. A fresh list is drawn on every page load.
+- **NEXT / PLAY RND:** 1.5 s cross-fade to the next preset of the list; PLAY RND does it every 5 s.
+- **Label and link:** presets have no metadata except their name ("Author - Title"); the link is the preset's file in the butterchurn-presets repository.
+- **CSP:** preset equations are compiled with `new Function`, so a strict policy needs `'unsafe-eval'`.
 
 ---
 

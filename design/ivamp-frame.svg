@@ -282,21 +282,13 @@
     <g data-layer="static">
       <rect x="12" y="350" width="376" height="22" rx="4" fill="url(#metalStrip)" stroke="#8a949e"/>
       <g font-family="Tahoma, Verdana, sans-serif" font-size="8.5" font-weight="bold" letter-spacing="0.8" fill="#2a3440" text-anchor="middle">
-        <g id="vis-prev" data-hit="vis-prev">
-          <rect x="18" y="353" width="22" height="16" rx="8" fill="url(#thumb)" stroke="#6b7580"/>
-          <path d="M32 357.5 l-6 3.5 l6 3.5 Z"/>
-        </g>
-        <g id="vis-next" data-hit="vis-next">
-          <rect x="44" y="353" width="22" height="16" rx="8" fill="url(#thumb)" stroke="#6b7580"/>
-          <path d="M52 357.5 l6 3.5 l-6 3.5 Z"/>
-        </g>
         <!-- Visual name / author label (text is dynamic). Clicking it opens the visual's source. -->
         <g id="vis-info" data-hit="vis-info">
-          <rect x="70" y="353" width="148" height="16" rx="3" fill="url(#lcd)" stroke="#6b7580"/>
+          <rect x="18" y="353" width="200" height="16" rx="3" fill="url(#lcd)" stroke="#6b7580"/>
         </g>
-        <g id="vis-random" data-hit="vis-random">
+        <g id="vis-next" data-hit="vis-next">
           <rect x="222" y="353" width="56" height="16" rx="8" fill="url(#thumb)" stroke="#6b7580"/>
-          <text x="250" y="364.5">RANDOM</text>
+          <text x="250" y="364.5">NEXT</text>
         </g>
         <g id="vis-auto" data-hit="vis-auto">
           <rect x="282" y="353" width="72" height="16" rx="8" fill="url(#thumb)" stroke="#6b7580"/>
@@ -313,7 +305,7 @@
       <!-- PLAY RND on: lit LED -->
       <circle id="vis-auto-led" cx="292" cy="361" r="3" fill="#5fb4ff" stroke="#2a5aa6" stroke-width="0.6"/>
       <!-- Active visual: name (bold) · author -->
-      <text x="75" y="364.5" font-family="Tahoma, Verdana, sans-serif" font-size="8.5"><tspan font-weight="bold" fill="#8fc4ff">Spectrum</tspan></text>
+      <text x="23" y="364.5" font-family="Tahoma, Verdana, sans-serif" font-size="8.5"><tspan font-weight="bold" fill="#8fc4ff">Spectrum</tspan></text>
     </g>
   </g>
 

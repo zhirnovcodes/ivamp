@@ -42,7 +42,7 @@ export class Controller {
     this.changed();
   }
 
-  /** Prepare the audio graph early (does not need a user gesture). */
+  /** Prepare the audio graph early (does not need a user gesture). Resolves to its output node, for the visuals. */
   init() {
     return this.engine.init();
   }
