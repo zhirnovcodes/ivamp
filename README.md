@@ -60,8 +60,8 @@ line and bigger visual controls. The geometry is in [src/ui/layout.ts](src/ui/la
 
 The visual screen runs [Butterchurn](https://github.com/jberg/butterchurn) (MilkDrop in
 WebGL2) with the 100 presets of the base `butterchurn-presets` pack (both MIT). Both are
-loaded lazily after the player. **NEXT** cross-fades to the next random preset; **PLAY RND**
-does so every 5 s and is on by default.
+loaded lazily after the player and run in a Worker, so they don't slow down the UI. **NEXT**
+cross-fades to the next random preset; **PLAY RND** does so every 5 s and is on by default.
 
 Presets are dealt from a random list of 32 distinct ones (`DECK_SIZE` in
 [src/visuals/presets.ts](src/visuals/presets.ts)); when it runs out, a new list is drawn

@@ -106,7 +106,10 @@ export const VIS_CREDIT = MOBILE ? { x: 42, y: 252.5, w: 340, fontSize: 13 } : {
 export const PLAYLIST = {
   clip: { x: 26, y: 466 + DY_LIST, w: 358, h: 166 - LIST_CUT },
   firstRowY: 468 + DY_LIST,
-  rowHeight: 18,
+  rowHeight: 22,
+  fontSize: 14,
+  /** Text baseline within a row. */
+  baseline: 16,
   viewHeight: 162 - LIST_CUT,
   textX: 32,
   durationX: 378,

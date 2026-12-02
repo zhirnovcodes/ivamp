@@ -2,11 +2,13 @@
  * Runs Butterchurn (MilkDrop) on the player's small screen or in fullscreen.
  * Owns the preset order, NEXT, PLAY RND (auto-switch every 5 s) and the fullscreen
  * view. There is one canvas and one visualizer; the canvas moves between the two.
- * Butterchurn and the presets are loaded lazily, so they don't delay the player.
+ * Butterchurn and the presets are loaded lazily, so they don't delay the player, and
+ * run in a Worker (backend.ts), so they don't block it.
  */
-import type { Visualizer } from 'butterchurn';
 import { FrameLimiter } from '../shared/frame-limiter.ts';
 import { MOBILE } from '../ui/layout.ts';
+import { AudioSampler, type AudioTap } from './audio-sampler.ts';
+import { startVisuals, type VisualBackend } from './backend.ts';
 import { PresetDeck, VISUAL_CREDIT, presetInfo, type PresetInfo } from './presets.ts';
 
 export const AUTO_SWITCH_MS = 5000;
@@ -18,6 +20,11 @@ export const MAX_RENDER_SIDE = MOBILE ? 640 : 1920;
 const MAX_PIXEL_RATIO = MOBILE ? { small: 0.7, fullscreen: 1 } : { small: Infinity, fullscreen: Infinity };
 /** Most frames per second. */
 const MAX_FPS = MOBILE ? { small: 20, fullscreen: 30 } : { small: Infinity, fullscreen: Infinity };
+/**
+ * Most frames being drawn at a time: frames queued up behind a busy GPU would hold up the rest of the page.
+ * Waiting for every single one misses some screen refreshes, so desktops, which aim for all of them, get two.
+ */
+const MAX_IN_FLIGHT = MOBILE ? 1 : 2;
 /** Grid on which the presets' per-vertex equations run, on the CPU. Butterchurn's default is 48x36. */
 const MESH = MOBILE ? { meshWidth: 24, meshHeight: 18 } : {};
 /** How long the "double click to exit fullscreen" hint stays up after a single click. */
@@ -44,12 +51,6 @@ export function onDoubleClick(action: () => void): (e: MouseEvent) => void {
   };
 }
 
-/** The audio graph node the visuals listen to. */
-export interface AudioTap {
-  ctx: AudioContext;
-  node: AudioNode;
-}
-
 export interface VisualHostOptions {
   /** Element the small-screen canvas is placed in. */
   slot: HTMLElement;
@@ -59,19 +60,17 @@ export interface VisualHostOptions {
   onChange(): void;
 }
 
-/** Both packages are UMD: depending on the bundler the API sits one or two `default`s deep. */
-function unwrap<T>(m: { default: T }): T {
-  const d = m.default as T & { default?: T };
-  return d.default ?? d;
-}
-
 export class VisualHost {
   private readonly opts: VisualHostOptions;
-  private readonly canvas = document.createElement('canvas');
-  private create: (() => Visualizer) | null = null;
-  private visualizer: Visualizer | null = null;
-  private tap: AudioTap | null = null;
-  private presets: Record<string, object> = {};
+  private canvas = document.createElement('canvas');
+  private backend: VisualBackend | null = null;
+  private sampler: AudioSampler | null = null;
+  /** Size the backend renders at. */
+  private size = { width: 0, height: 0 };
+  /** Frames being drawn. */
+  private inFlight = 0;
+  /** No new frame before this time, ms. */
+  private restUntil = 0;
   private deck = new PresetDeck([]);
   private preset: string | undefined;
   private status = 'Loading visuals…';
@@ -90,34 +89,26 @@ export class VisualHost {
 
   constructor(opts: VisualHostOptions) {
     this.opts = opts;
-    this.canvas.className = 'ivamp-visual';
-    opts.slot.append(this.canvas);
     this.slotObserver = new ResizeObserver(() => this.resize());
     this.slotObserver.observe(opts.slot);
     opts.slot.addEventListener('click', this.onSlotClick);
     document.addEventListener('fullscreenchange', this.onFullscreenChange);
-    this.canvas.addEventListener('webglcontextlost', this.onContextLost);
-    this.canvas.addEventListener('webglcontextrestored', this.onContextRestored);
   }
 
   /** Loads Butterchurn and starts the first preset, listening to `source`. */
   async init(source: Promise<AudioTap>): Promise<void> {
     try {
-      const [tap, butterchurn, pack] = await Promise.all([source, import('butterchurn'), import('butterchurn-presets')]);
+      const tap = await source;
       if (this.destroyed) return;
-      this.tap = tap;
-      this.presets = unwrap(pack).getPresets();
-      this.deck = new PresetDeck(Object.keys(this.presets));
-      this.create = () => {
-        const { width, height } = this.renderSize();
-        return unwrap(butterchurn).createVisualizer(tap.ctx, this.canvas, { width, height, pixelRatio: 1, ...MESH });
-      };
-      this.build();
+      this.size = this.renderSize();
+      const backend = await startVisuals(() => this.newCanvas(), { ...this.size, ...MESH });
+      if (this.destroyed) return backend.destroy();
+      this.backend = backend;
+      this.sampler = new AudioSampler(tap);
+      this.deck = new PresetDeck(backend.names);
+      this.resize(); // the size may have changed meanwhile
       this.next();
     } catch (e) {
-      this.halt();
-      this.visualizer = null;
-      this.preset = undefined;
       this.status = 'Visuals unavailable';
       console.warn('[ivamp] visuals could not start (WebGL2 is required)', e);
       if (!this.destroyed) this.opts.onChange();
@@ -154,10 +145,10 @@ export class VisualHost {
 
   /** Cross-fades to the next preset of the random, repeat-free deck. */
   next() {
-    if (!this.visualizer) return;
+    if (!this.backend) return;
     const name = this.deck.next();
     if (name === undefined) return;
-    this.visualizer.loadPreset(this.presets[name], this.preset === undefined ? 0 : BLEND_SEC);
+    this.backend.loadPreset(name, this.preset === undefined ? 0 : BLEND_SEC);
     this.preset = name;
     this.start();
     this.opts.onChange();
@@ -236,14 +227,9 @@ export class VisualHost {
     clearInterval(this.autoTimer);
     clearTimeout(this.hintTimer);
     this.halt();
-    this.canvas.removeEventListener('webglcontextlost', this.onContextLost);
-    this.canvas.removeEventListener('webglcontextrestored', this.onContextRestored);
-    if (this.visualizer) {
-      if (this.tap) this.visualizer.disconnectAudio(this.tap.node);
-      // Butterchurn has no destroy(): drop its GPU resources with the context.
-      this.canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext();
-      this.visualizer = null;
-    }
+    this.sampler?.destroy();
+    this.backend?.destroy();
+    this.backend = null;
     this.canvas.remove();
     this.slotObserver.disconnect();
     this.fsObserver?.disconnect();
@@ -275,18 +261,18 @@ export class VisualHost {
     this.hintTimer = window.setTimeout(() => hint.classList.remove('is-visible'), EXIT_HINT_MS);
   }
 
-  /** (Re)create the visualizer on the canvas. */
-  private build() {
-    if (!this.create || !this.tap) return;
-    this.resize();
-    this.visualizer = this.create();
-    this.visualizer.connectAudio(this.tap.node);
+  private newCanvas(): HTMLCanvasElement {
+    this.canvas.remove();
+    this.canvas = document.createElement('canvas');
+    this.canvas.className = 'ivamp-visual';
+    (this.fullscreen ?? this.opts.slot).prepend(this.canvas);
+    return this.canvas;
   }
 
   /** Runs the render loop if there is something to show and someone to see it, else stops it. */
   private start() {
     const watched = this.active && (this.visible || this.fullscreen !== null);
-    if (!this.visualizer || this.preset === undefined || !watched) this.halt();
+    if (!this.backend || this.preset === undefined || !watched) this.halt();
     else if (!this.raf) this.raf = requestAnimationFrame(this.frame);
   }
 
@@ -297,8 +283,21 @@ export class VisualHost {
 
   private frame = (now: number) => {
     this.raf = requestAnimationFrame(this.frame);
-    if (this.limiters[this.mode].due(now)) this.visualizer?.render();
+    if (this.inFlight >= MAX_IN_FLIGHT || now < this.restUntil || !this.limiters[this.mode].due(now)) return;
+    void this.draw();
   };
+
+  private async draw() {
+    if (!this.backend || !this.sampler) return;
+    this.inFlight++;
+    try {
+      const gpuMs = await this.backend.render(this.sampler.read());
+      // The page is drawn by the same GPU: leave it as much time as the visual took.
+      if (MOBILE) this.restUntil = performance.now() + gpuMs;
+    } finally {
+      this.inFlight--;
+    }
+  }
 
   private get mode(): 'small' | 'fullscreen' {
     return this.fullscreen ? 'fullscreen' : 'small';
@@ -311,25 +310,12 @@ export class VisualHost {
   }
 
   private resize() {
-    const { width, height } = this.renderSize();
-    if (this.canvas.width === width && this.canvas.height === height) return;
-    this.canvas.width = width;
-    this.canvas.height = height;
-    this.visualizer?.setRendererSize(width, height);
+    if (!this.backend) return;
+    const size = this.renderSize();
+    if (this.size.width === size.width && this.size.height === size.height) return;
+    this.size = size;
+    this.backend.resize(size.width, size.height);
   }
-
-  private onContextLost = (e: Event) => {
-    e.preventDefault(); // allow the browser to restore it
-    this.halt();
-    if (this.tap) this.visualizer?.disconnectAudio(this.tap.node);
-    this.visualizer = null;
-  };
-
-  private onContextRestored = () => {
-    this.build();
-    if (this.preset !== undefined) this.visualizer?.loadPreset(this.presets[this.preset], 0);
-    this.start();
-  };
 
   private onSlotClick = onDoubleClick(() => this.openFullscreen());
 

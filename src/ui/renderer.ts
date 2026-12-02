@@ -485,7 +485,7 @@ export class Renderer {
     ctx.beginPath();
     ctx.rect(p.clip.x, p.clip.y, p.clip.w, p.clip.h);
     ctx.clip();
-    ctx.font = `12px ${FONT_UI}`;
+    ctx.font = `${PLAYLIST.fontSize}px ${FONT_UI}`;
     ctx.textBaseline = 'alphabetic';
 
     const first = Math.max(0, Math.floor(scroll / p.rowHeight));
@@ -505,11 +505,11 @@ export class Renderer {
         ctx.fillStyle = 'rgba(160, 200, 255, 0.12)';
         ctx.fillRect(p.clip.x, y, p.clip.w, p.rowHeight);
       }
-      ctx.font = `${isCurrent ? 'bold ' : ''}12px ${FONT_UI}`;
+      ctx.font = `${isCurrent ? 'bold ' : ''}${PLAYLIST.fontSize}px ${FONT_UI}`;
       ctx.fillStyle = isCurrent ? (v.failed.has(i) ? '#c3d0e2' : '#ffffff') : v.failed.has(i) ? '#6c7f99' : '#d9e6f5';
       const len = formatLength(track.duration);
       ctx.textAlign = 'right';
-      ctx.fillText(len, p.durationX, y + 13);
+      ctx.fillText(len, p.durationX, y + p.baseline);
       const lenW = ctx.measureText(len).width;
       ctx.textAlign = 'left';
       const label = `${i + 1}. ${trackLabel(track)}`;
@@ -523,11 +523,11 @@ export class Renderer {
         labelEnd -= ctx.measureText(status).width;
         // Dark blue on the highlighted row; a step lighter on the (dark blue) list, where it would vanish.
         ctx.fillStyle = failed ? (isCurrent ? '#5c0f1c' : '#c4606a') : isCurrent ? '#0f2b55' : '#3f7fd0';
-        ctx.fillText(status, labelEnd, y + 12);
+        ctx.fillText(status, labelEnd, y + p.baseline - 1);
         ctx.restore();
         labelEnd -= 8;
       }
-      ctx.fillText(this.fit(label, labelEnd - p.textX, isCurrent), p.textX, y + 13);
+      ctx.fillText(this.fit(label, labelEnd - p.textX, isCurrent), p.textX, y + p.baseline);
     }
     // The bezel's shadow also falls on the rows.
     const shade = ctx.createLinearGradient(0, p.clip.y, 0, p.clip.y + 6);

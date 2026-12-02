@@ -190,7 +190,7 @@ All buffers (FFT scratch, window table, band ranges) are allocated once in the c
 | Visual credit | label `34, 208, 356×18` | `vis-credit` |
 | Visual screen | bezel `34, 236, 356×152`; visual canvas over the inner rect `36, 238, 352×148` | dblclick → fullscreen |
 | Visual controls | y = 400, h = 16 (x / width): label `34/177`, NEXT `221/56`, PLAY RND `280/72` (LED at 290, 408), FULLSCREEN `364/24` | `vis-info` `vis-next` `vis-auto` `vis-fullscreen` |
-| Playlist | list `24, 464, 376×170`; row i: y = 468 + 18·i, h = 18 (9 visible rows); scrollbar `387, 468, 9×162` | `track:i`, `scroll` |
+| Playlist | list `24, 464, 376×170`; row i: y = 468 + 22·i, h = 22 (7 visible rows, 6 on mobile), 14 px text; scrollbar `387, 468, 9×162` | `track:i`, `scroll` |
 | Random | cavity `24, 642, 44×22` (as tall as the footer); button `26, 644, 40×18`; hit `20, 636, 51×34` | `random` |
 | Footer | `74, 642, 326×22` | — |
 | Links | six buttons 38×30 at x = 28 + 44·i, y = 680; YouTube `302, 676, 94×38` | `link:id` |
@@ -243,8 +243,10 @@ A canvas is invisible to screen readers, so the component also renders a visuall
 The visual screen and the fullscreen view run **Butterchurn** with the base `butterchurn-presets` pack (100 presets). Source: `src/visuals/`.
 
 - **Host** (`host.ts`): one canvas and one visualizer; the canvas moves between the small screen and the fullscreen view, so the preset keeps running. The render loop stops when the player is off-screen, the tab is hidden or the browser is not the active app (fullscreen included). The backing store is capped at 1920 px on its longest side; on mobile at 640 px and one pixel per CSS pixel (0.7 on the small screen), with a 24×18 mesh instead of 48×36 and at most 30 fps (20 on the small screen). The player's own canvas is limited to 20 fps on mobile, and is not drawn while the visual is fullscreen.
-- **Loading:** both packages are dynamic imports, fetched after the player is set up. Without WebGL2 the panel shows "Visuals unavailable" and the player works as usual.
-- **Data path:** the worklet node is connected to Butterchurn's own analysers (post-volume signal).
+- **Thread** (`backend.ts`): Butterchurn (`visual-engine.ts`) runs in a Worker on an `OffscreenCanvas`, as compiling a preset's shaders and running its equations would freeze the UI; `dom-shim.ts` supplies the DOM pieces it expects. Browsers without WebGL2 in Workers run the same engine on the main thread.
+- **Frame pacing:** at most one frame (two on desktop) is in flight until the GPU finished it (`fenceSync`); on mobile the GPU then also rests for as long as it worked.
+- **Loading:** both packages are part of a lazily loaded Worker, fetched after the player is set up. Without WebGL2 the panel shows "Visuals unavailable" and the player works as usual.
+- **Data path:** the worklet node is connected to three analysers (post-volume signal; `audio-sampler.ts`), whose samples go to the visuals with each frame.
 - **Order** (`presets.ts`): a random list of 32 distinct presets; when used up, a new list is drawn that shares nothing with the previous one. A fresh list is drawn on every page load.
 - **NEXT / PLAY RND:** 1.5 s cross-fade to the next preset of the list; PLAY RND does it every 5 s.
 - **Label and link:** presets have no metadata except their name ("Author - Title"); the link is the preset's file in the butterchurn-presets repository.
