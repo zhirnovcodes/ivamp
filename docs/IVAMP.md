@@ -5,7 +5,7 @@ It is built as a standalone repository and embedded into the portfolio site on r
 
 ![UI frame](../design/ivamp-frame.png)
 
-Vector source: [`design/ivamp-frame.svg`](../design/ivamp-frame.svg) (424 × 726 logical px).
+Vector source: [`design/ivamp-frame.svg`](../design/ivamp-frame.svg) (424 × 714 logical px).
 
 ---
 
@@ -15,15 +15,17 @@ Vector source: [`design/ivamp-frame.svg`](../design/ivamp-frame.svg) (424 × 726
 
 | Area | Behaviour |
 |---|---|
-| **LCD display** | Play-state icon (▶ / ❚❚ / ■), elapsed time `mm:ss`, total duration, `TRACK n / N`, scrolling track name (marquee when it doesn't fit). |
+| **LCD display** | Play-state icon (▶ / ❚❚ / ■), elapsed time `mm:ss`, total duration, scrolling track name (marquee when it doesn't fit). |
+| **Running line** | Always-scrolling line at the top of the LCD; clicking it opens its link in a new tab. Holds still while hovered or focused. Text and link come from `public/ticker.txt` (`text - …` / `link - …`). |
 | **Visual screen** | Butterchurn (MilkDrop) presets driven by the player's audio (§6a). **Double-click** opens the visual fullscreen; single clicks do nothing. |
-| **Visual panel** | Thin strip below the screen: preset name / author (opens its source), **NEXT** (next random preset), **PLAY RND** toggle (LED; next preset every 5 s), **FULLSCREEN**. |
+| **Visual panel** | Thin strip below the screen: preset name / author (opens its source), **NEXT** (next random preset), **PLAY RND** toggle (LED; next preset every 5 s; on by default), **FULLSCREEN**. |
 | **Fullscreen** | The visual canvas moved to a full-viewport view (browser fullscreen where available, fixed overlay otherwise). Close with Esc or double-click; a single click shows a small "double click to exit fullscreen" popup for 3 s. |
 | **Seek slider** | Shows playback position. Click or drag to seek; while dragging the LCD time previews the target, the seek is sent on release. |
 | **Transport** | Prev, Play, Pause, Stop, Next. Active state is highlighted (e.g. Play glows blue while playing). |
 | **Volume** | Horizontal slider 0–100 %, click or drag. Applied on the audio thread with a short ramp, so changes don't click. |
 | **Playlist** | Track number, name and length per row; current track highlighted; click a row to play it; mouse-wheel / scrollbar scrolling when the list overflows. |
 | **Footer** | Track count and total playlist length. |
+| **Links** | Icon buttons at the bottom of the playlist panel: Bandcamp, SoundCloud, Spotify, Apple Music, iTunes, YouTube Music and a larger YouTube button. Each opens in a new tab. URLs are in `LINKS` (`src/ui/layout.ts`). |
 | **Tracks** | MP3 files, **max 16 MB each**, committed to the repo (`public/tracks/`). Every file must carry ID3 metadata: **song name** (TIT2), **author** (TPE1), **length** (TLEN). Listed in a generated manifest. |
 
 ### Out of scope (by design)
@@ -159,10 +161,10 @@ All buffers (FFT scratch, window table, band ranges) are allocated once in the c
 
 ### Rendering
 
-- One `<canvas>`, logical size **424 × 726**, backing store scaled by `devicePixelRatio` (`ctx.setTransform(dpr, 0, 0, dpr, 0, 0)`), CSS-scaled to fit the portfolio container while keeping aspect ratio.
+- One `<canvas>`, logical size **424 × 714**, backing store scaled by `devicePixelRatio` (`ctx.setTransform(dpr, 0, 0, dpr, 0, 0)`), CSS-scaled to fit the portfolio container while keeping aspect ratio.
 - **Two layers:**
   - *Static layer* — everything marked `data-layer="static"` in the SVG (metal body, title bars, LCD panels, grooves, buttons, grid, labels). Drawn once to an `OffscreenCanvas` (or loaded from the SVG as an `Image`) and re-blitted each frame. Re-rendered only on resize/DPR change.
-  - *Dynamic layer* — elements marked `data-layer="dynamic"`: time, duration, track index, marquee, seek fill + thumb, volume fill + thumb, button active/pressed states, visual-panel hover/pressed and PLAY RND LED, playlist rows, scroll thumb, footer.
+  - *Dynamic layer* — elements marked `data-layer="dynamic"`: time, duration, marquee, seek fill + thumb, volume fill + thumb, button active/pressed states, visual-panel hover/pressed and PLAY RND LED, playlist rows, scroll thumb, footer.
   - *Visual layer* — `data-layer="visual"` in the SVG (the old spectrum artwork) is a placeholder in the mockup; it is stripped from the static layer, and Butterchurn renders into its own canvas placed over the screen (§6a).
 - `requestAnimationFrame` loop draws the dynamic layer from the latest `tick`. When paused with nothing animating (bands at 0, no marquee, no drag), the loop goes idle and restarts on the next message or input.
 - **Marquee:** scrolls at ~30 px/s only if the text is wider than the LCD; text drawn twice separated by `  ***  ` for a seamless loop.
@@ -174,16 +176,18 @@ All buffers (FFT scratch, window table, band ranges) are allocated once in the c
 
 | Element | Rect / geometry | Hit id |
 |---|---|---|
-| Panels | player `12, 8, 400×200`; visual `12, 210, 400×202`; playlist `12, 414, 400×298`; transparent margins and gaps hold the drop shadows | — |
-| Title caps ("V91", "PLAYLIST") | top of the player and playlist panels; title slot `142, 15.5, 140×16` / `142, 421.5, 140×16` | — |
-| LCD | `24, 42, 376×86`; time baseline y=86; marquee clip `28, 102, 368×22` | — |
-| Seek slider | groove `24, 136, 376×10`; thumb 28×14; hit `24, 129, 376×24` | `seek` |
-| Prev / Play / Pause / Stop / Next | circles r=17 at x = 47, 87, 127, 167, 207; y = 177; scalloped cavity r=21.5 around them | `prev` `play` `pause` `stop` `next` |
-| Volume | groove `264, 173, 136×8`; thumb 14×18; hit `258, 163, 146×28` | `volume` |
-| Visual screen | bezel `24, 220, 376×152`; visual canvas over the inner rect `26, 222, 372×148` | dblclick → fullscreen |
-| Visual controls | y = 384, h = 16 (x / width): label `24/197`, NEXT `231/56`, PLAY RND `290/72` (LED at 300, 392), FULLSCREEN `374/24` | `vis-info` `vis-next` `vis-auto` `vis-fullscreen` |
-| Playlist | list `24, 448, 376×224`; row i: y = 452 + 18·i, h = 18 (12 visible rows); scrollbar `387, 452, 9×216` | `track:i`, `scroll` |
-| Footer | `24, 680, 376×22` | — |
+| Panels | player `12, 8, 400×188`; playlist + links `12, 402, 400×298`; visual `22, 186, 380×227`, square corners, lying underneath both (visible from y = 196 to 402) as if they had slid apart to reveal it — purely a look, nothing moves; transparent margins hold the drop shadows | — |
+| Title caps ("V91", "PLAYLIST") | top of the player and playlist panels; title slot `142, 15.5, 140×16` / `142, 409.5, 140×16` | — |
+| LCD | `24, 42, 376×74`; time baseline y=83; marquee clip `28, 90, 368×22` | — |
+| Running line | `28, 45, 368×14`; baseline y=55.5 | `ticker` |
+| Seek slider | groove `24, 124, 376×10`; thumb 28×14; hit `24, 117, 376×24` | `seek` |
+| Prev / Play / Pause / Stop / Next | circles r=17 at x = 47, 87, 127, 167, 207; y = 165; scalloped cavity r=21.5 around them | `prev` `play` `pause` `stop` `next` |
+| Volume | groove `264, 161, 136×8`; thumb 14×18; hit `258, 151, 146×28` | `volume` |
+| Visual screen | bezel `34, 208, 356×152`; visual canvas over the inner rect `36, 210, 352×148` | dblclick → fullscreen |
+| Visual controls | y = 372, h = 16 (x / width): label `34/177`, NEXT `221/56`, PLAY RND `280/72` (LED at 290, 380), FULLSCREEN `364/24` | `vis-info` `vis-next` `vis-auto` `vis-fullscreen` |
+| Playlist | list `24, 436, 376×170`; row i: y = 440 + 18·i, h = 18 (9 visible rows); scrollbar `387, 440, 9×162` | `track:i`, `scroll` |
+| Footer | `24, 614, 376×22` | — |
+| Links | six buttons 38×30 at x = 28 + 44·i, y = 652; YouTube `302, 648, 94×38` | `link:id` |
 
 Depth comes from three SVG filters, rasterised once with the static layer: `panelShadow` (floating panels), `cavity` (recesses), `raised` (buttons, caps). Light comes from the top.
 
@@ -200,6 +204,8 @@ Hit-testing is a flat list of rects/circles checked in reverse draw order; point
 | Wheel over playlist | Scroll by rows. |
 | Double-click visual screen | Open fullscreen visual (double-click / Esc closes it). |
 | Visual panel | Preset label (opens source) / NEXT / PLAY RND toggle / FULLSCREEN. |
+| Click running line | Open its link in a new tab. |
+| Click link button | Open the platform page in a new tab. |
 | Keyboard (player focused) | `Space` play/pause, `←/→` seek ±5 s, `↑/↓` volume ±5 %, `N`/`P` next/prev. |
 
 ### Accessibility

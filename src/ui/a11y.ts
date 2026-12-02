@@ -4,7 +4,7 @@
  */
 import type { Controller } from '../controller.ts';
 import type { VisualHost } from '../visuals/host.ts';
-import { BUTTONS, VIS_BUTTONS } from './layout.ts';
+import { BUTTONS, LINKS, VIS_BUTTONS } from './layout.ts';
 import { formatLength, formatTime, trackLabel, type HitId } from './view-state.ts';
 import { scrollIntoView, visAction } from './input.ts';
 
@@ -96,9 +96,30 @@ export function createA11yMirror(c: Controller, vis: VisualHost, redraw: () => v
     visPanel.append(btn);
   }
 
-  root.append(status, transport, seek, volume, visPanel, list);
+  const links = document.createElement('div');
+  links.setAttribute('role', 'group');
+  links.setAttribute('aria-label', 'Links');
+  for (const l of LINKS) {
+    const a = document.createElement('a');
+    a.href = l.url;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    a.textContent = `${l.label} (opens in a new tab)`;
+    focusOn(a, () => ({ kind: 'link', id: l.id }));
+    links.append(a);
+  }
+
+  // Running line: hidden until its file is loaded.
+  const ticker = document.createElement('a');
+  ticker.target = '_blank';
+  ticker.rel = 'noopener noreferrer';
+  ticker.hidden = true;
+  focusOn(ticker, () => ({ kind: 'ticker' }));
+
+  root.append(status, ticker, transport, seek, volume, visPanel, list, links);
 
   let listKey = '';
+  let shownTicker = v.ticker;
   let lastStatus = '';
   let lastSecond = -1;
 
@@ -148,6 +169,15 @@ export function createA11yMirror(c: Controller, vis: VisualHost, redraw: () => v
         visInfo.removeAttribute('href');
         visInfo.textContent = text;
       }
+    }
+
+    if (v.ticker !== shownTicker) {
+      shownTicker = v.ticker;
+      const { text, link } = v.ticker;
+      ticker.hidden = !text;
+      ticker.textContent = link ? `${text} (opens in a new tab)` : text;
+      if (link) ticker.href = link;
+      else ticker.removeAttribute('href');
     }
 
     const track = v.tracks[v.current];

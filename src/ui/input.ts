@@ -7,8 +7,10 @@ import {
   BUTTONS,
   BUTTON_RADIUS,
   HEIGHT,
+  LINKS,
   PLAYLIST,
   SEEK,
+  TICKER,
   VIS_BUTTONS,
   VIS_BUTTON_H,
   VIS_BUTTON_Y,
@@ -27,6 +29,10 @@ export function hitTest(v: ViewState, x: number, y: number): HitId | null {
     if (b.id === 'info' && !v.visual.link) continue; // name without a link is just a label
     if (inRect({ x: b.x, y: VIS_BUTTON_Y, w: b.w, h: VIS_BUTTON_H }, x, y)) return { kind: 'vis', id: b.id };
   }
+  for (const l of LINKS) {
+    if (inRect(l, x, y)) return { kind: 'link', id: l.id };
+  }
+  if (v.ticker.text && v.ticker.link && inRect(TICKER, x, y)) return { kind: 'ticker' };
   if (inRect(SEEK.hit, x, y)) return { kind: 'seek' };
   if (inRect(VOLUME.hit, x, y)) return { kind: 'volume' };
   if (inRect(PLAYLIST.scrollHit, x, y) && v.tracks.length * PLAYLIST.rowHeight > PLAYLIST.viewHeight) {
@@ -123,6 +129,7 @@ export function attachInput(
     // While dragging a slider, keep it highlighted.
     v.hover = p && (p.kind === 'seek' || p.kind === 'volume' || p.kind === 'scroll') ? p : hit;
     canvas.style.cursor = hit && hit.kind !== 'scroll' ? 'pointer' : 'default';
+    canvas.title = hit?.kind === 'link' ? LINKS.find((l) => l.id === hit.id)!.label : '';
     redraw();
   };
 
@@ -140,6 +147,10 @@ export function attachInput(
       ({ prev: () => c.prev(), play: () => c.play(), pause: () => c.pause(), stop: () => c.stop(), next: () => c.next() })[p.id]();
     } else if (p.kind === 'vis' && sameHit(p, hit)) {
       visAction(vis, p.id);
+    } else if (p.kind === 'link' && sameHit(p, hit)) {
+      window.open(LINKS.find((l) => l.id === p.id)!.url, '_blank', 'noopener,noreferrer');
+    } else if (p.kind === 'ticker' && sameHit(p, hit)) {
+      window.open(v.ticker.link, '_blank', 'noopener,noreferrer');
     } else if (p.kind === 'row' && sameHit(p, hit)) {
       c.playTrack(p.index);
     }

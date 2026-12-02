@@ -12,8 +12,10 @@ import {
   FOOTER,
   HEIGHT,
   LCD,
+  LINKS,
   PLAYLIST,
   SEEK,
+  TICKER,
   VIS_AUTO_LED,
   VIS_BUTTONS,
   VIS_BUTTON_H,
@@ -42,6 +44,7 @@ export class Renderer {
   private marqueeOffset = 0;
   private marqueeText = '';
   private marqueeWidth = 0;
+  private tickerOffset = 0;
   private readonly titleFit = new Map<string, string>();
   private readonly icons = new Map<string, Path2D>();
 
@@ -104,12 +107,14 @@ export class Renderer {
 
     let animating = v.state === 'playing' || v.loading || v.pressed !== null;
     animating = this.drawLcd(dt) || animating;
+    animating = this.drawTicker(dt) || animating;
     this.drawSeek();
     this.drawButtons();
     this.drawVolume();
     this.drawVisPanel();
     this.drawPlaylist();
     this.drawFooter();
+    this.drawLinks();
     this.drawFocus();
     return animating;
   }
@@ -147,7 +152,7 @@ export class Renderer {
     const t = v.seekPreview ?? v.position;
     const blinkOff = (v.buffering || v.state === 'paused') && Math.floor(performance.now() / 500) % 2 === 1;
     if (v.buffering || v.state === 'paused') animating = true;
-    ctx.font = `bold 34px ${FONT_LCD}`;
+    ctx.font = `bold 30px ${FONT_LCD}`;
     ctx.fillStyle = '#cfe8ff';
     ctx.textBaseline = 'alphabetic';
     if (!blinkOff) ctx.fillText(v.loading ? '--:--' : formatTime(t), LCD.time.x, LCD.time.y);
@@ -157,13 +162,6 @@ export class Renderer {
     ctx.font = `13px ${FONT_LCD}`;
     ctx.fillStyle = '#6f9fd6';
     ctx.fillText(`/ ${formatTime(total)}`, Math.max(LCD.duration.x, LCD.time.x + timeW + 8), LCD.duration.y);
-
-    ctx.font = `11px ${FONT_LCD}`;
-    ctx.textAlign = 'right';
-    const n = v.tracks.length;
-    const pad = (k: number) => String(k).padStart(2, '0');
-    ctx.fillText(n ? `TRACK ${pad(v.current + 1)} / ${pad(n)}` : 'NO TRACKS', LCD.trackIndex.x, LCD.trackIndex.y);
-    ctx.textAlign = 'left';
 
     // Marquee
     const text = track
@@ -191,6 +189,34 @@ export class Renderer {
     }
     ctx.restore();
     return animating;
+  }
+
+  /** Running line at the top of the LCD. Always scrolls; holds still under the pointer or keyboard focus. */
+  private drawTicker(dt: number): boolean {
+    const ctx = this.ctx;
+    const v = this.view;
+    const { text, link } = v.ticker;
+    if (!text) return false;
+    const id: HitId = { kind: 'ticker' };
+    const active = link !== '' && (sameHit(v.hover, id) || sameHit(v.focus, id));
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(TICKER.x, TICKER.y, TICKER.w, TICKER.h);
+    ctx.clip();
+    ctx.font = `10px ${FONT_UI}`;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = active ? '#e6f4ff' : '#8fc4ff';
+    const textW = ctx.measureText(text).width;
+    const loopW = textW + ctx.measureText(MARQUEE_SEP).width;
+    if (!active) this.tickerOffset = (this.tickerOffset + dt * MARQUEE_SPEED) % loopW;
+    for (let x = LCD.marqueeX - this.tickerOffset; x < TICKER.x + TICKER.w; x += loopW) {
+      ctx.fillText(text + MARQUEE_SEP, x, TICKER.textY);
+      if (active) ctx.fillRect(x, TICKER.textY + 1.5, textW, 0.6);
+    }
+    ctx.restore();
+    return !active;
   }
 
   // ------------------------------------------------------------------ sliders
@@ -466,6 +492,21 @@ export class Renderer {
     ctx.textAlign = 'left';
   }
 
+  /** Hover / pressed shading; the buttons themselves are in the static frame. */
+  private drawLinks() {
+    const ctx = this.ctx;
+    const v = this.view;
+    for (const l of LINKS) {
+      const id: HitId = { kind: 'link', id: l.id };
+      const pressed = sameHit(v.pressed, id) && sameHit(v.hover, id);
+      const hover = sameHit(v.hover, id) && !v.pressed;
+      if (!pressed && !hover) continue;
+      ctx.fillStyle = pressed ? 'rgba(20, 40, 70, 0.22)' : 'rgba(255, 255, 255, 0.25)';
+      roundRect(ctx, l.x, l.y, l.w, l.h, l.radius);
+      ctx.fill();
+    }
+  }
+
   private drawFocus() {
     const f = this.view.focus;
     if (!f) return;
@@ -485,6 +526,11 @@ export class Renderer {
     } else if (f.kind === 'vis') {
       const b = VIS_BUTTONS.find((b) => b.id === f.id)!;
       roundRect(ctx, b.x - 2, VIS_BUTTON_Y - 2, b.w + 4, VIS_BUTTON_H + 4, b.id === 'info' ? 5 : VIS_BUTTON_H / 2 + 2);
+    } else if (f.kind === 'link') {
+      const l = LINKS.find((l) => l.id === f.id)!;
+      roundRect(ctx, l.x - 2, l.y - 2, l.w + 4, l.h + 4, l.radius + 2);
+    } else if (f.kind === 'ticker') {
+      ctx.rect(TICKER.x, TICKER.y, TICKER.w, TICKER.h);
     } else if (f.kind === 'row') {
       const y = PLAYLIST.firstRowY + f.index * PLAYLIST.rowHeight - this.view.scroll;
       ctx.rect(PLAYLIST.clip.x + 1, y + 1, PLAYLIST.clip.w - 2, PLAYLIST.rowHeight - 2);

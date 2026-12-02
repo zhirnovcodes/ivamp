@@ -1,6 +1,6 @@
 import { BAND_COUNT } from '../shared/constants.ts';
 import type { PlayState } from '../shared/protocol.ts';
-import type { ButtonId, VisButtonId } from './layout.ts';
+import type { ButtonId, LinkId, VisButtonId } from './layout.ts';
 
 export interface Track {
   id: string;
@@ -24,7 +24,15 @@ export type HitId =
   | { kind: 'volume' }
   | { kind: 'row'; index: number }
   | { kind: 'scroll' }
-  | { kind: 'vis'; id: VisButtonId };
+  | { kind: 'vis'; id: VisButtonId }
+  | { kind: 'link'; id: LinkId }
+  | { kind: 'ticker' };
+
+/** Running line at the top of the LCD. Empty link → plain text. */
+export interface Ticker {
+  text: string;
+  link: string;
+}
 
 /** Everything the renderer needs to draw a frame. Owned by the controller. */
 export interface ViewState {
@@ -51,6 +59,7 @@ export interface ViewState {
   visualAuto: boolean;
   /** Active visual, shown on the visual panel. Empty author/link → only the name is shown. */
   visual: { name: string; author: string; link: string };
+  ticker: Ticker;
 }
 
 export function createViewState(): ViewState {
@@ -72,6 +81,7 @@ export function createViewState(): ViewState {
     scroll: 0,
     visualAuto: false,
     visual: { name: '', author: '', link: '' },
+    ticker: { text: '', link: '' },
   };
 }
 
@@ -80,6 +90,7 @@ export function sameHit(a: HitId | null, b: HitId | null): boolean {
   if (a.kind === 'button' && b.kind === 'button') return a.id === b.id;
   if (a.kind === 'row' && b.kind === 'row') return a.index === b.index;
   if (a.kind === 'vis' && b.kind === 'vis') return a.id === b.id;
+  if (a.kind === 'link' && b.kind === 'link') return a.id === b.id;
   return true;
 }
 

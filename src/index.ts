@@ -8,7 +8,7 @@
  * or <ivamp-player manifest="/tracks/manifest.json"></ivamp-player>
  */
 import { Controller } from './controller.ts';
-import { loadManifest } from './engine/loader.ts';
+import { loadManifest, loadTicker } from './engine/loader.ts';
 import { createA11yMirror } from './ui/a11y.ts';
 import { attachInput, scrollIntoView } from './ui/input.ts';
 import { HEIGHT, VISUAL_SCREEN, WIDTH } from './ui/layout.ts';
@@ -24,11 +24,13 @@ export interface IvampOptions {
   manifestUrl?: string;
   /** Base URL for track files (defaults to the manifest's folder). */
   baseUrl?: string;
+  /** URL of the running line's text file (text + link). */
+  tickerUrl?: string;
   /** Initial volume 0…1 (a volume saved in localStorage takes precedence). */
   initialVolume?: number;
   /** Play the next track when one ends. */
   autoAdvance?: boolean;
-  /** CSS width of the player in px (height follows the 424×726 ratio). */
+  /** CSS width of the player in px (height follows the 424×714 ratio). */
   width?: number;
 }
 
@@ -62,6 +64,7 @@ export function mount(container: HTMLElement | ShadowRoot, options: IvampOptions
   const defined = Object.fromEntries(Object.entries(options).filter(([, v]) => v !== undefined));
   const opts = {
     manifestUrl: 'tracks/manifest.json',
+    tickerUrl: 'ticker.txt',
     initialVolume: 0.75,
     autoAdvance: true,
     width: WIDTH,
@@ -101,7 +104,7 @@ export function mount(container: HTMLElement | ShadowRoot, options: IvampOptions
   const controller = new Controller(view, { autoAdvance: opts.autoAdvance, onChange: redraw });
   mirror = createA11yMirror(controller, visuals, redraw);
   root.append(mirror.element);
-  redraw(); // fill in the visual panel label before the first audio tick
+  visuals.toggleAuto(); // PLAY RND is on by default; also fills in the visual panel before the first audio tick
   controller.restoreVolume(opts.initialVolume);
 
   // Size / DPR tracking
@@ -145,6 +148,13 @@ export function mount(container: HTMLElement | ShadowRoot, options: IvampOptions
     })
     .catch((e) => console.error('[ivamp]', e));
 
+  loadTicker(opts.tickerUrl)
+    .then((ticker) => {
+      view.ticker = ticker;
+      redraw();
+    })
+    .catch((e) => console.warn('[ivamp]', e));
+
   return {
     element: root,
     play: () => controller.play(),
@@ -168,7 +178,7 @@ export function mount(container: HTMLElement | ShadowRoot, options: IvampOptions
   };
 }
 
-/** <ivamp-player manifest="…" base-url="…" width="400" no-auto-advance> */
+/** <ivamp-player manifest="…" base-url="…" ticker="…" width="400" no-auto-advance> */
 export class IvampPlayerElement extends HTMLElement {
   private player: IvampPlayer | null = null;
 
@@ -179,6 +189,7 @@ export class IvampPlayerElement extends HTMLElement {
     this.player = mount(shadow, {
       manifestUrl: this.getAttribute('manifest') ?? undefined,
       baseUrl: this.getAttribute('base-url') ?? undefined,
+      tickerUrl: this.getAttribute('ticker') ?? undefined,
       autoAdvance: !this.hasAttribute('no-auto-advance'),
       width: width > 0 ? width : undefined,
     });

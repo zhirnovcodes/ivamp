@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
   Ivamp — UI frame (vector mockup)
-  Canvas size: 424 x 726 (logical px). Scale with devicePixelRatio at runtime.
+  Canvas size: 424 x 714 (logical px). Scale with devicePixelRatio at runtime.
 
-  Three separate panels (player, visual, playlist) on a transparent background; the
-  12 px side margin and the gaps hold their drop shadows.
+  Player and playlist + links panels on a transparent background; the 12 px side margin holds
+  their drop shadows. The narrower, square-cornered visual panel lies underneath both (it is
+  drawn first and continues under their edges), as if they had slid apart to reveal it.
 
   Layer convention:
     data-layer="static"   → chrome/frame, can be pre-rendered once to an offscreen canvas
@@ -12,7 +13,7 @@
     data-layer="visual"   → drawn by the active visual (the spectrum screen); stripped from the static layer
     data-hit="…"          → interactive hit region (see docs/IVAMP.md § Layout map)
 -->
-<svg xmlns="http://www.w3.org/2000/svg" width="424" height="726" viewBox="0 0 424 726">
+<svg xmlns="http://www.w3.org/2000/svg" width="424" height="714" viewBox="0 0 424 714">
   <defs>
     <!-- Brushed metal body -->
     <linearGradient id="metal" x1="0" y1="0" x2="0" y2="1">
@@ -96,7 +97,7 @@
       <stop offset="1" stop-color="#46699c"/>
     </linearGradient>
     <clipPath id="lcdClip"><rect x="16" y="92" width="368" height="22"/></clipPath>
-    <clipPath id="listClip"><rect x="14" y="378" width="358" height="220"/></clipPath>
+    <clipPath id="listClip"><rect x="14" y="378" width="358" height="166"/></clipPath>
 
     <!-- ===== Depth: bevels, cavities, shadows (light comes from the top) ===== -->
     <linearGradient id="panelRim" x1="0" y1="0" x2="0" y2="1">
@@ -109,6 +110,22 @@
       <stop offset="0" stop-color="#ffffff"/>
       <stop offset="0.5" stop-color="#ffffff" stop-opacity="0.55"/>
       <stop offset="1" stop-color="#ffffff" stop-opacity="0.15"/>
+    </linearGradient>
+    <!-- Visual panel: lies deeper than the other two, so it is darker and shaded by their edges -->
+    <linearGradient id="deck" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#8b96a2"/>
+      <stop offset="0.06" stop-color="#b7c0c9"/>
+      <stop offset="0.5" stop-color="#c6ced6"/>
+      <stop offset="0.94" stop-color="#b7c0c9"/>
+      <stop offset="1" stop-color="#8b96a2"/>
+    </linearGradient>
+    <linearGradient id="deckShade" gradientUnits="userSpaceOnUse" x1="0" y1="214" x2="0" y2="420">
+      <stop offset="0" stop-color="#0a121c" stop-opacity="0.75"/>
+      <stop offset="0.025" stop-color="#0a121c" stop-opacity="0.35"/>
+      <stop offset="0.07" stop-color="#0a121c" stop-opacity="0"/>
+      <stop offset="0.95" stop-color="#0a121c" stop-opacity="0"/>
+      <stop offset="0.985" stop-color="#0a121c" stop-opacity="0.3"/>
+      <stop offset="1" stop-color="#0a121c" stop-opacity="0.65"/>
     </linearGradient>
     <linearGradient id="capSteel" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#8794a3"/>
@@ -175,135 +192,27 @@
     </g>
   </defs>
 
-  <!-- ==================== PLAYER PANEL ==================== -->
-  <g id="player-panel">
-    <g id="player-body" data-layer="static">
-      <rect x="12.5" y="8.5" width="399" height="199" rx="12" fill="url(#panelRim)" stroke="#3f4a56" filter="url(#panelShadow)"/>
-      <rect x="13.6" y="9.6" width="396.8" height="196.8" rx="11" fill="none" stroke="url(#rimLight)" stroke-width="1.2"/>
-      <rect x="16.5" y="12.5" width="391" height="191" rx="8.5" fill="url(#metal)" stroke="#75808c"/>
-      <rect x="17.5" y="13.5" width="389" height="189" rx="7.5" fill="none" stroke="#ffffff" stroke-opacity="0.75"/>
-    </g>
-    <g id="title-bar" data-layer="static">
-      <g filter="url(#raised)"><use href="#cap" y="8"/></g>
-      <use href="#ridges" y="8"/>
-      <rect x="142" y="15.5" width="140" height="16" rx="8" fill="#17222f" filter="url(#cavity)"/>
-      <text x="213.5" y="28.2" text-anchor="middle" font-family="Tahoma, Verdana, sans-serif" font-size="13" font-weight="bold" letter-spacing="3" fill="#eef3f8">V91</text>
-    </g>
-
-  <!-- ============ LCD DISPLAY ============ -->
-  <g id="display">
-    <g data-layer="static">
-      <rect x="24" y="42" width="376" height="86" rx="7" fill="url(#bezel)" filter="url(#cavity)"/>
-      <rect x="26" y="44" width="372" height="82" rx="5" fill="url(#lcd)" filter="url(#cavity)"/>
-      <rect x="26" y="44" width="372" height="82" rx="5" fill="url(#lcdGloss)"/>
-      <line x1="34" y1="98" x2="390" y2="98" stroke="#2b4a78"/>
-    </g>
-    <g transform="translate(12 10)">
-    <g data-layer="dynamic" filter="url(#glow)">
-      <!-- state icon: play -->
-      <path id="state-icon" d="M24 54 L36 61 L24 68 Z" fill="#9fd2ff"/>
-      <!-- elapsed time -->
-      <text id="time" x="46" y="76" font-family="Consolas, 'Courier New', monospace" font-size="34" font-weight="bold" fill="#cfe8ff">01:07</text>
-      <text id="duration" x="152" y="76" font-family="Consolas, 'Courier New', monospace" font-size="13" fill="#6f9fd6">/ 03:04</text>
-      <text id="track-index" x="376" y="52" text-anchor="end" font-family="Consolas, 'Courier New', monospace" font-size="11" fill="#6f9fd6">TRACK 07 / 12</text>
-      <g clip-path="url(#lcdClip)">
-        <text id="track-name" x="22" y="108" font-family="Tahoma, Verdana, sans-serif" font-size="14" fill="#cfe8ff">Ivory Tape - Welcome Home  ::  03:04  ***  Ivory Tape - Welcome Home</text>
-      </g>
-    </g>
-    </g>
-  </g>
-
-  <!-- ============ SEEK SLIDER ============ -->
-  <g id="seek" data-hit="seek">
-    <g data-layer="static">
-      <rect x="24" y="136" width="376" height="10" rx="5" fill="#1a2533" filter="url(#cavity)"/>
-    </g>
-    <g data-layer="dynamic">
-      <!-- progress 36% (01:07 / 03:04) -->
-      <rect id="seek-fill" x="25" y="137" width="134" height="8" rx="4" fill="url(#fillBlue)"/>
-      <rect id="seek-thumb" x="145" y="134" width="28" height="14" rx="7" fill="url(#thumb)" stroke="#6b7580" filter="url(#raised)"/>
-      <path d="M155.5 138 v6 M159.5 138 v6 M163.5 138 v6" stroke="#7d8792"/>
-    </g>
-  </g>
-
-  <!-- ============ TRANSPORT ============ -->
-  <g id="transport">
-    <g data-layer="static">
-      <!-- scalloped trough the buttons sit in -->
-      <g id="transport-well" fill="#929daa" filter="url(#cavity)">
-        <rect x="47" y="164" width="160" height="26"/>
-        <circle cx="47" cy="177" r="21.5"/>
-        <circle cx="87" cy="177" r="21.5"/>
-        <circle cx="127" cy="177" r="21.5"/>
-        <circle cx="167" cy="177" r="21.5"/>
-        <circle cx="207" cy="177" r="21.5"/>
-      </g>
-      <g id="btn-prev" data-hit="prev">
-        <g filter="url(#raised)"><use href="#roundBtn" x="47" y="177"/></g>
-        <path d="M39 171 h3 v12 h-3 Z M53 171 L43 177 L53 183 Z" fill="#2a3440"/>
-      </g>
-      <g id="btn-play" data-hit="play">
-        <g filter="url(#raised)"><use href="#roundBtn" x="87" y="177"/></g>
-        <path d="M82 169 L95 177 L82 185 Z" fill="#2a3440"/>
-      </g>
-      <g id="btn-pause" data-hit="pause">
-        <g filter="url(#raised)"><use href="#roundBtn" x="127" y="177"/></g>
-        <path d="M121 170 h4 v14 h-4 Z M129 170 h4 v14 h-4 Z" fill="#2a3440"/>
-      </g>
-      <g id="btn-stop" data-hit="stop">
-        <g filter="url(#raised)"><use href="#roundBtn" x="167" y="177"/></g>
-        <path d="M161 171 h12 v12 h-12 Z" fill="#2a3440"/>
-      </g>
-      <g id="btn-next" data-hit="next">
-        <g filter="url(#raised)"><use href="#roundBtn" x="207" y="177"/></g>
-        <path d="M201 171 L211 177 L201 183 Z M212 171 h3 v12 h-3 Z" fill="#2a3440"/>
-      </g>
-    </g>
-    <!-- play, active state -->
-    <g data-layer="dynamic">
-      <circle cx="87" cy="177" r="15" fill="url(#btnActive)" stroke="#2a5aa6" stroke-width="0.8"/>
-      <ellipse cx="87" cy="169.5" rx="10" ry="5.5" fill="url(#gloss)" opacity="0.7"/>
-      <path d="M82 169 L95 177 L82 185 Z" fill="#0f2b55"/>
-    </g>
-  </g>
-
-  <!-- ============ VOLUME ============ -->
-  <g id="volume" data-hit="volume">
-    <g data-layer="static">
-      <g id="speaker">
-        <path d="M240 174 h5 l6 -5 v18 l-6 -5 h-5 Z" fill="#ffffff"/>
-        <path d="M240 173 h5 l6 -5 v18 l-6 -5 h-5 Z" fill="#3a444f"/>
-        <path d="M254 173 q4 5 0 10" fill="none" stroke="#ffffff" stroke-width="1.5"/>
-        <path d="M254 172 q4 5 0 10" fill="none" stroke="#3a444f" stroke-width="1.5"/>
-      </g>
-      <rect x="264" y="173" width="136" height="8" rx="4" fill="#1a2533" filter="url(#cavity)"/>
-    </g>
-    <g data-layer="dynamic">
-      <!-- volume 75% -->
-      <rect id="volume-fill" x="265" y="174" width="100" height="6" rx="3" fill="url(#fillBlue)"/>
-      <rect id="volume-thumb" x="358" y="168" width="14" height="18" rx="4" fill="url(#thumb)" stroke="#6b7580" filter="url(#raised)"/>
-    </g>
-  </g>
-  </g>
-
   <!-- ==================== VISUAL PANEL ==================== -->
-  <!-- Moved up 6px to close the gap; layout.ts has the final coordinates. -->
-  <g id="visual-panel" transform="translate(0 -6)">
+  <!-- Moved up 18px; layout.ts has the final coordinates. -->
+  <g id="visual-panel" transform="translate(0 -18)">
     <g id="visual-body" data-layer="static">
-      <rect x="12.5" y="216.5" width="399" height="201" rx="12" fill="url(#panelRim)" stroke="#3f4a56" filter="url(#panelShadow)"/>
-      <rect x="13.6" y="217.6" width="396.8" height="198.8" rx="11" fill="none" stroke="url(#rimLight)" stroke-width="1.2"/>
-      <rect x="16.5" y="220.5" width="391" height="193" rx="8.5" fill="url(#metal)" stroke="#75808c"/>
-      <rect x="17.5" y="221.5" width="389" height="191" rx="7.5" fill="none" stroke="#ffffff" stroke-opacity="0.75"/>
+      <!-- Visible between y = 214 and 420; the rest is hidden under the other panels. -->
+      <rect x="22.5" y="204.5" width="379" height="226" fill="url(#deck)" stroke="#3f4a56" filter="url(#panelShadow)"/>
+      <path d="M23.5 205 V430 M400.5 205 V430" stroke="#ffffff" stroke-opacity="0.6"/>
+      <!-- guide grooves running under both panels -->
+      <path d="M28 205 V430 M396 205 V430" stroke="#3b4550" stroke-width="2"/>
+      <path d="M29.5 205 V430 M397.5 205 V430" stroke="#ffffff" stroke-opacity="0.6"/>
+      <rect x="22" y="214" width="380" height="206" fill="url(#deckShade)"/>
     </g>
 
   <!-- ============ SPECTRUM (16 bands, read-only) ============ -->
   <g id="spectrum">
     <g data-layer="static">
-      <rect x="24" y="226" width="376" height="152" rx="7" fill="url(#bezel)" filter="url(#cavity)"/>
-      <rect x="26" y="228" width="372" height="148" rx="5" fill="url(#lcd)" filter="url(#cavity)"/>
+      <rect x="34" y="226" width="356" height="152" rx="3" fill="url(#bezel)" filter="url(#cavity)"/>
+      <rect x="36" y="228" width="352" height="148" rx="2" fill="url(#lcd)" filter="url(#cavity)"/>
     </g>
-    <g transform="translate(12 32)">
-    <!-- Visual screen: inner rect 26,222 372x148 (14,196 before the translates). Everything below is what the
+    <g transform="translate(22.753 32) scale(0.94624 1)">
+    <!-- Visual screen: inner rect 36,210 352x148 (14,196 372x148 before the transforms). Everything below is what the
          "Spectrum" visual draws; other visuals replace it. -->
     <g data-layer="visual">
       <text x="22" y="209" font-family="Tahoma, Verdana, sans-serif" font-size="9" font-weight="bold" letter-spacing="1.5" fill="#6f9fd6">SPECTRUM · 16 BAND</text>
@@ -377,41 +286,157 @@
   <g id="visual-controls">
     <g data-layer="static">
       <g fill="#929daa" filter="url(#cavity)">
-        <rect x="229" y="388" width="135" height="20" rx="10"/>
-        <rect x="372" y="388" width="28" height="20" rx="10"/>
+        <rect x="219" y="388" width="135" height="20" rx="10"/>
+        <rect x="362" y="388" width="28" height="20" rx="10"/>
       </g>
       <g font-family="Tahoma, Verdana, sans-serif" font-size="8.5" font-weight="bold" letter-spacing="0.8" fill="#2a3440" text-anchor="middle">
         <!-- Visual name / author label (text is dynamic). Clicking it opens the visual's source. -->
         <g id="vis-info" data-hit="vis-info">
-          <rect x="24" y="389" width="197" height="18" rx="4" fill="url(#lcd)" filter="url(#cavity)"/>
+          <rect x="34" y="389" width="177" height="18" rx="4" fill="url(#lcd)" filter="url(#cavity)"/>
         </g>
         <g id="vis-next" data-hit="vis-next">
-          <rect x="231" y="390" width="56" height="16" rx="8" fill="url(#thumb)" stroke="#5b6570" stroke-width="0.8" filter="url(#raised)"/>
-          <text x="259" y="401.5">NEXT</text>
+          <rect x="221" y="390" width="56" height="16" rx="8" fill="url(#thumb)" stroke="#5b6570" stroke-width="0.8" filter="url(#raised)"/>
+          <text x="249" y="401.5">NEXT</text>
         </g>
         <g id="vis-auto" data-hit="vis-auto">
-          <rect x="290" y="390" width="72" height="16" rx="8" fill="url(#thumb)" stroke="#5b6570" stroke-width="0.8" filter="url(#raised)"/>
-          <circle cx="300" cy="398" r="3" fill="#3a4a5c" stroke="#59646f" stroke-width="0.6"/>
-          <text x="333" y="401.5">PLAY RND</text>
+          <rect x="280" y="390" width="72" height="16" rx="8" fill="url(#thumb)" stroke="#5b6570" stroke-width="0.8" filter="url(#raised)"/>
+          <circle cx="290" cy="398" r="3" fill="#3a4a5c" stroke="#59646f" stroke-width="0.6"/>
+          <text x="323" y="401.5">PLAY RND</text>
         </g>
         <g id="vis-fullscreen" data-hit="vis-fullscreen">
-          <rect x="374" y="390" width="24" height="16" rx="8" fill="url(#thumb)" stroke="#5b6570" stroke-width="0.8" filter="url(#raised)"/>
-          <path d="M381 396 v-3 h3 M388 393 h3 v3 M391 400 v3 h-3 M384 403 h-3 v-3" fill="none" stroke="#2a3440" stroke-width="1.2"/>
+          <rect x="364" y="390" width="24" height="16" rx="8" fill="url(#thumb)" stroke="#5b6570" stroke-width="0.8" filter="url(#raised)"/>
+          <path d="M371 396 v-3 h3 M378 393 h3 v3 M381 400 v3 h-3 M374 403 h-3 v-3" fill="none" stroke="#2a3440" stroke-width="1.2"/>
         </g>
       </g>
     </g>
     <g data-layer="dynamic">
       <!-- PLAY RND on: lit LED -->
-      <circle id="vis-auto-led" cx="300" cy="398" r="3" fill="#5fb4ff" stroke="#2a5aa6" stroke-width="0.6"/>
+      <circle id="vis-auto-led" cx="290" cy="398" r="3" fill="#5fb4ff" stroke="#2a5aa6" stroke-width="0.6"/>
       <!-- Active visual: name (bold) · author -->
-      <text x="30" y="401.5" font-family="Tahoma, Verdana, sans-serif" font-size="8.5"><tspan font-weight="bold" fill="#8fc4ff">Spectrum</tspan></text>
+      <text x="40" y="401.5" font-family="Tahoma, Verdana, sans-serif" font-size="8.5"><tspan font-weight="bold" fill="#8fc4ff">Spectrum</tspan></text>
     </g>
   </g>
   </g>
 
+  <!-- ==================== PLAYER PANEL ==================== -->
+  <g id="player-panel">
+    <g id="player-body" data-layer="static">
+      <rect x="12.5" y="8.5" width="399" height="187" rx="12" fill="url(#panelRim)" stroke="#3f4a56" filter="url(#panelShadow)"/>
+      <rect x="13.6" y="9.6" width="396.8" height="184.8" rx="11" fill="none" stroke="url(#rimLight)" stroke-width="1.2"/>
+      <rect x="16.5" y="12.5" width="391" height="179" rx="8.5" fill="url(#metal)" stroke="#75808c"/>
+      <rect x="17.5" y="13.5" width="389" height="177" rx="7.5" fill="none" stroke="#ffffff" stroke-opacity="0.75"/>
+    </g>
+    <g id="title-bar" data-layer="static">
+      <g filter="url(#raised)"><use href="#cap" y="8"/></g>
+      <use href="#ridges" y="8"/>
+      <rect x="142" y="15.5" width="140" height="16" rx="8" fill="#17222f" filter="url(#cavity)"/>
+      <text x="213.5" y="28.2" text-anchor="middle" font-family="Tahoma, Verdana, sans-serif" font-size="13" font-weight="bold" letter-spacing="3" fill="#eef3f8">V91</text>
+    </g>
+
+  <!-- ============ LCD DISPLAY ============ -->
+  <g id="display">
+    <g data-layer="static">
+      <rect x="24" y="42" width="376" height="74" rx="7" fill="url(#bezel)" filter="url(#cavity)"/>
+      <rect x="26" y="44" width="372" height="70" rx="5" fill="url(#lcd)" filter="url(#cavity)"/>
+      <rect x="26" y="44" width="372" height="70" rx="5" fill="url(#lcdGloss)"/>
+      <line x1="34" y1="59.5" x2="390" y2="59.5" stroke="#1d3a63"/>
+      <line x1="34" y1="88.5" x2="390" y2="88.5" stroke="#2b4a78"/>
+    </g>
+    <!-- running line (public/ticker.txt) -->
+    <text id="ticker" data-layer="dynamic" data-hit="ticker" x="34" y="55.5" font-family="Tahoma, Verdana, sans-serif" font-size="10" fill="#8fc4ff">Check it out! V91 plays for SOTU FM in a CaveCave club</text>
+    <g transform="translate(12 -2)">
+    <g data-layer="dynamic" filter="url(#glow)">
+      <!-- state icon: play -->
+      <path id="state-icon" d="M24 67 L36 74 L24 81 Z" fill="#9fd2ff"/>
+      <!-- elapsed time -->
+      <text id="time" x="46" y="85" font-family="Consolas, 'Courier New', monospace" font-size="30" font-weight="bold" fill="#cfe8ff">01:07</text>
+      <text id="duration" x="136" y="85" font-family="Consolas, 'Courier New', monospace" font-size="13" fill="#6f9fd6">/ 03:04</text>
+      <g clip-path="url(#lcdClip)">
+        <text id="track-name" x="22" y="109" font-family="Tahoma, Verdana, sans-serif" font-size="14" fill="#cfe8ff">Ivory Tape - Welcome Home  ::  03:04  ***  Ivory Tape - Welcome Home</text>
+      </g>
+    </g>
+    </g>
+  </g>
+
+  <!-- Seek, transport and volume are moved up 12px; layout.ts has the final coordinates. -->
+  <g id="player-controls" transform="translate(0 -12)">
+  <!-- ============ SEEK SLIDER ============ -->
+  <g id="seek" data-hit="seek">
+    <g data-layer="static">
+      <rect x="24" y="136" width="376" height="10" rx="5" fill="#1a2533" filter="url(#cavity)"/>
+    </g>
+    <g data-layer="dynamic">
+      <!-- progress 36% (01:07 / 03:04) -->
+      <rect id="seek-fill" x="25" y="137" width="134" height="8" rx="4" fill="url(#fillBlue)"/>
+      <rect id="seek-thumb" x="145" y="134" width="28" height="14" rx="7" fill="url(#thumb)" stroke="#6b7580" filter="url(#raised)"/>
+      <path d="M155.5 138 v6 M159.5 138 v6 M163.5 138 v6" stroke="#7d8792"/>
+    </g>
+  </g>
+
+  <!-- ============ TRANSPORT ============ -->
+  <g id="transport">
+    <g data-layer="static">
+      <!-- scalloped trough the buttons sit in -->
+      <g id="transport-well" fill="#929daa" filter="url(#cavity)">
+        <rect x="47" y="164" width="160" height="26"/>
+        <circle cx="47" cy="177" r="21.5"/>
+        <circle cx="87" cy="177" r="21.5"/>
+        <circle cx="127" cy="177" r="21.5"/>
+        <circle cx="167" cy="177" r="21.5"/>
+        <circle cx="207" cy="177" r="21.5"/>
+      </g>
+      <g id="btn-prev" data-hit="prev">
+        <g filter="url(#raised)"><use href="#roundBtn" x="47" y="177"/></g>
+        <path d="M39 171 h3 v12 h-3 Z M53 171 L43 177 L53 183 Z" fill="#2a3440"/>
+      </g>
+      <g id="btn-play" data-hit="play">
+        <g filter="url(#raised)"><use href="#roundBtn" x="87" y="177"/></g>
+        <path d="M82 169 L95 177 L82 185 Z" fill="#2a3440"/>
+      </g>
+      <g id="btn-pause" data-hit="pause">
+        <g filter="url(#raised)"><use href="#roundBtn" x="127" y="177"/></g>
+        <path d="M121 170 h4 v14 h-4 Z M129 170 h4 v14 h-4 Z" fill="#2a3440"/>
+      </g>
+      <g id="btn-stop" data-hit="stop">
+        <g filter="url(#raised)"><use href="#roundBtn" x="167" y="177"/></g>
+        <path d="M161 171 h12 v12 h-12 Z" fill="#2a3440"/>
+      </g>
+      <g id="btn-next" data-hit="next">
+        <g filter="url(#raised)"><use href="#roundBtn" x="207" y="177"/></g>
+        <path d="M201 171 L211 177 L201 183 Z M212 171 h3 v12 h-3 Z" fill="#2a3440"/>
+      </g>
+    </g>
+    <!-- play, active state -->
+    <g data-layer="dynamic">
+      <circle cx="87" cy="177" r="15" fill="url(#btnActive)" stroke="#2a5aa6" stroke-width="0.8"/>
+      <ellipse cx="87" cy="169.5" rx="10" ry="5.5" fill="url(#gloss)" opacity="0.7"/>
+      <path d="M82 169 L95 177 L82 185 Z" fill="#0f2b55"/>
+    </g>
+  </g>
+
+  <!-- ============ VOLUME ============ -->
+  <g id="volume" data-hit="volume">
+    <g data-layer="static">
+      <g id="speaker">
+        <path d="M240 174 h5 l6 -5 v18 l-6 -5 h-5 Z" fill="#ffffff"/>
+        <path d="M240 173 h5 l6 -5 v18 l-6 -5 h-5 Z" fill="#3a444f"/>
+        <path d="M254 173 q4 5 0 10" fill="none" stroke="#ffffff" stroke-width="1.5"/>
+        <path d="M254 172 q4 5 0 10" fill="none" stroke="#3a444f" stroke-width="1.5"/>
+      </g>
+      <rect x="264" y="173" width="136" height="8" rx="4" fill="#1a2533" filter="url(#cavity)"/>
+    </g>
+    <g data-layer="dynamic">
+      <!-- volume 75% -->
+      <rect id="volume-fill" x="265" y="174" width="100" height="6" rx="3" fill="url(#fillBlue)"/>
+      <rect id="volume-thumb" x="358" y="168" width="14" height="18" rx="4" fill="url(#thumb)" stroke="#6b7580" filter="url(#raised)"/>
+    </g>
+  </g>
+  </g>
+  </g>
+
   <!-- ==================== PLAYLIST PANEL ==================== -->
-  <!-- Moved up 12px to close the gaps; layout.ts has the final coordinates. -->
-  <g id="playlist-panel" transform="translate(0 -12)">
+  <!-- Moved up 24px; layout.ts has the final coordinates. -->
+  <g id="playlist-panel" transform="translate(0 -24)">
     <g id="playlist-body" data-layer="static">
       <rect x="12.5" y="426.5" width="399" height="297" rx="12" fill="url(#panelRim)" stroke="#3f4a56" filter="url(#panelShadow)"/>
       <rect x="13.6" y="427.6" width="396.8" height="294.8" rx="11" fill="none" stroke="url(#rimLight)" stroke-width="1.2"/>
@@ -428,16 +453,17 @@
   <!-- ============ PLAYLIST ============ -->
   <g id="playlist">
     <g data-layer="static">
-      <rect x="24" y="460" width="376" height="224" rx="7" fill="url(#bezel)" filter="url(#cavity)"/>
-      <rect x="26" y="462" width="372" height="220" rx="5" fill="url(#list)" filter="url(#cavity)"/>
+      <rect x="24" y="460" width="376" height="170" rx="7" fill="url(#bezel)" filter="url(#cavity)"/>
+      <rect x="26" y="462" width="372" height="166" rx="5" fill="url(#list)" filter="url(#cavity)"/>
       <!-- scrollbar -->
-      <rect x="387" y="464" width="9" height="216" rx="4" fill="#0a1830" stroke="#2b4a78"/>
+      <rect x="387" y="464" width="9" height="162" rx="4" fill="#0a1830" stroke="#2b4a78"/>
     </g>
     <g data-layer="dynamic" transform="translate(12 84)">
-      <rect id="scroll-thumb" x="376" y="381" width="7" height="214" rx="3.5" fill="url(#thumb)" opacity="0.85"/>
-      <!-- rows: row i → y = 380 + i*18, height 18 ; data-hit="track:i" -->
-      <rect id="row-active" x="14" y="488" width="358" height="18" fill="url(#rowActive)"/>
+      <rect id="scroll-thumb" x="376" y="407.7" width="7" height="120" rx="3.5" fill="url(#thumb)" opacity="0.85"/>
+      <!-- rows: row i → y = 380 + i*18, height 18, shown scrolled by 2 rows ; data-hit="track:i" -->
+      <rect id="row-active" x="14" y="452" width="358" height="18" fill="url(#rowActive)"/>
       <g clip-path="url(#listClip)" font-family="Tahoma, Verdana, sans-serif" font-size="12" fill="#d9e6f5">
+        <g transform="translate(0 -36)">
         <text x="20" y="393">1. Aurora Lane - First Light</text>         <text x="366" y="393" text-anchor="end">3:42</text>
         <text x="20" y="411">2. Static Bloom - Paper Satellites</text>   <text x="366" y="411" text-anchor="end">4:05</text>
         <text x="20" y="429">3. Nightdrive - Neon Harbor</text>          <text x="366" y="429" text-anchor="end">3:18</text>
@@ -452,6 +478,7 @@
         <text x="20" y="555">10. Paper Moons - Midnight Rail</text>     <text x="366" y="555" text-anchor="end">3:11</text>
         <text x="20" y="573">11. Cobalt Garden - Afterglow</text>       <text x="366" y="573" text-anchor="end">4:36</text>
         <text x="20" y="591">12. Echo Parlour - Long Way Back</text>    <text x="366" y="591" text-anchor="end">3:29</text>
+        </g>
       </g>
     </g>
   </g>
@@ -459,12 +486,51 @@
   <!-- ============ FOOTER ============ -->
   <g id="footer">
     <g data-layer="static">
-      <rect x="24" y="692" width="376" height="22" rx="6" fill="#c3cbd3" filter="url(#cavity)"/>
+      <rect x="24" y="638" width="376" height="22" rx="6" fill="#c3cbd3" filter="url(#cavity)"/>
     </g>
     <g data-layer="dynamic" font-family="Tahoma, Verdana, sans-serif" font-size="11" fill="#2a3440">
-      <text id="footer-count" x="34" y="707.5">Tracks: 12</text>
-      <text id="footer-total" x="390" y="707.5" text-anchor="end">Total: 43:00</text>
+      <text id="footer-count" x="34" y="653.5">Tracks: 12</text>
+      <text id="footer-total" x="390" y="653.5" text-anchor="end">Total: 43:00</text>
     </g>
   </g>
+  </g>
+
+  <!-- ============ LINKS (bottom of the playlist panel, final coordinates) ============ -->
+  <!-- Brand glyphs from Simple Icons (CC0), 24x24 viewBox. Buttons open in a new tab. -->
+  <g id="links-panel">
+    <g id="links" data-layer="static">
+      <g fill="#929daa" filter="url(#cavity)">
+        <rect x="24" y="648" width="266" height="38" rx="11"/>
+        <rect x="298" y="644" width="102" height="46" rx="14"/>
+      </g>
+      <g id="link-bandcamp" data-hit="link:bandcamp">
+        <rect x="28" y="652" width="38" height="30" rx="8" fill="url(#thumb)" stroke="#5b6570" stroke-width="0.8" filter="url(#raised)"/>
+        <path transform="translate(38 658) scale(0.75)" fill="#2f7f94" d="M0 18.75l7.437-13.5H24l-7.438 13.5H0z"/>
+      </g>
+      <g id="link-soundcloud" data-hit="link:soundcloud">
+        <rect x="72" y="652" width="38" height="30" rx="8" fill="url(#thumb)" stroke="#5b6570" stroke-width="0.8" filter="url(#raised)"/>
+        <path transform="translate(82 658) scale(0.75)" fill="#ff5500" d="M1.175 12.225c-.051 0-.094.046-.101.1l-.233 2.154.233 2.105c.007.058.05.098.101.098.05 0 .09-.04.099-.098l.255-2.105-.27-2.154c0-.057-.045-.1-.09-.1m-.899.828c-.06 0-.091.037-.104.094L0 14.479l.165 1.308c0 .055.045.094.09.094s.089-.045.104-.104l.21-1.319-.21-1.334c0-.061-.044-.09-.09-.09m1.83-1.229c-.061 0-.12.045-.12.104l-.21 2.563.225 2.458c0 .06.045.12.119.12.061 0 .105-.061.121-.12l.254-2.474-.254-2.548c-.016-.06-.061-.12-.121-.12m.945-.089c-.075 0-.135.06-.15.135l-.193 2.64.21 2.544c.016.077.075.138.149.138.075 0 .135-.061.15-.15l.24-2.532-.24-2.623c0-.075-.06-.135-.135-.135l-.031-.017zm1.155.36c-.005-.09-.075-.149-.159-.149-.09 0-.158.06-.164.149l-.217 2.43.2 2.563c0 .09.075.157.159.157.074 0 .148-.068.148-.158l.227-2.563-.227-2.444.033.015zm.809-1.709c-.101 0-.18.09-.18.181l-.21 3.957.187 2.563c0 .09.08.164.18.164.094 0 .174-.09.18-.18l.209-2.563-.209-3.972c-.008-.104-.088-.18-.18-.18m.959-.914c-.105 0-.195.09-.203.194l-.18 4.872.165 2.548c0 .12.09.209.195.209.104 0 .194-.089.21-.209l.193-2.548-.192-4.856c-.016-.12-.105-.21-.21-.21m.989-.449c-.121 0-.211.089-.225.209l-.165 5.275.165 2.52c.014.119.104.225.225.225.119 0 .225-.105.225-.225l.195-2.52-.196-5.275c0-.12-.105-.225-.225-.225m1.245.045c0-.135-.105-.24-.24-.24-.119 0-.24.105-.24.24l-.149 5.441.149 2.503c.016.135.121.24.256.24s.24-.105.24-.24l.164-2.503-.164-5.456-.016.015zm.749-.134c-.135 0-.255.119-.255.254l-.15 5.322.15 2.473c0 .15.12.255.255.255s.255-.12.255-.27l.15-2.474-.165-5.307c0-.148-.12-.27-.271-.27m1.005.166c-.164 0-.284.135-.284.285l-.103 5.143.135 2.474c0 .149.119.277.284.277.149 0 .271-.12.284-.285l.121-2.443-.135-5.112c-.012-.164-.135-.285-.285-.285m1.184-.945c-.045-.029-.105-.044-.165-.044s-.119.015-.165.044c-.09.054-.149.15-.149.255v.061l-.104 6.048.115 2.449v.008c.008.06.03.135.074.18.058.061.142.104.234.104.08 0 .158-.044.209-.09.058-.06.091-.135.091-.225l.015-.24.117-2.203-.135-6.086c0-.104-.061-.193-.135-.239l-.002-.022zm1.006-.547c-.045-.045-.09-.061-.15-.061-.074 0-.149.016-.209.061-.075.061-.119.15-.119.24v.029l-.137 6.609.076 1.215.061 1.185c0 .164.148.314.328.314.181 0 .33-.15.33-.329l.15-2.414-.15-6.637c0-.12-.074-.221-.165-.277m8.934 3.777c-.405 0-.795.086-1.139.232-.24-2.654-2.46-4.736-5.188-4.736-.659 0-1.305.135-1.889.359-.225.09-.27.18-.285.359v9.368c.016.18.15.33.33.345h8.185C22.681 17.218 24 15.914 24 14.28s-1.319-2.952-2.938-2.952"/>
+      </g>
+      <g id="link-spotify" data-hit="link:spotify">
+        <rect x="116" y="652" width="38" height="30" rx="8" fill="url(#thumb)" stroke="#5b6570" stroke-width="0.8" filter="url(#raised)"/>
+        <path transform="translate(126 658) scale(0.75)" fill="#1aa34a" d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/>
+      </g>
+      <g id="link-applemusic" data-hit="link:applemusic">
+        <rect x="160" y="652" width="38" height="30" rx="8" fill="url(#thumb)" stroke="#5b6570" stroke-width="0.8" filter="url(#raised)"/>
+        <path transform="translate(170 658) scale(0.75)" fill="#fa243c" d="M23.994 6.124a9.23 9.23 0 00-.24-2.19c-.317-1.31-1.062-2.31-2.18-3.043a5.022 5.022 0 00-1.877-.726 10.496 10.496 0 00-1.564-.15c-.04-.003-.083-.01-.124-.013H5.986c-.152.01-.303.017-.455.026-.747.043-1.49.123-2.193.4-1.336.53-2.3 1.452-2.865 2.78-.192.448-.292.925-.363 1.408-.056.392-.088.785-.1 1.18 0 .032-.007.062-.01.093v12.223c.01.14.017.283.027.424.05.815.154 1.624.497 2.373.65 1.42 1.738 2.353 3.234 2.801.42.127.856.187 1.293.228.555.053 1.11.06 1.667.06h11.03a12.5 12.5 0 001.57-.1c.822-.106 1.596-.35 2.295-.81a5.046 5.046 0 001.88-2.207c.186-.42.293-.87.37-1.324.113-.675.138-1.358.137-2.04-.002-3.8 0-7.595-.003-11.393zm-6.423 3.99v5.712c0 .417-.058.827-.244 1.206-.29.59-.76.962-1.388 1.14-.35.1-.706.157-1.07.173-.95.045-1.773-.6-1.943-1.536a1.88 1.88 0 011.038-2.022c.323-.16.67-.25 1.018-.324.378-.082.758-.153 1.134-.24.274-.063.457-.23.51-.516a.904.904 0 00.02-.193c0-1.815 0-3.63-.002-5.443a.725.725 0 00-.026-.185c-.04-.15-.15-.243-.304-.234-.16.01-.318.035-.475.066-.76.15-1.52.303-2.28.456l-2.325.47-1.374.278c-.016.003-.032.01-.048.013-.277.077-.377.203-.39.49-.002.042 0 .086 0 .13-.002 2.602 0 5.204-.003 7.805 0 .42-.047.836-.215 1.227-.278.64-.77 1.04-1.434 1.233-.35.1-.71.16-1.075.172-.96.036-1.755-.6-1.92-1.544-.14-.812.23-1.685 1.154-2.075.357-.15.73-.232 1.108-.31.287-.06.575-.116.86-.177.383-.083.583-.323.6-.714v-.15c0-2.96 0-5.922.002-8.882 0-.123.013-.25.042-.37.07-.285.273-.448.546-.518.255-.066.515-.112.774-.165.733-.15 1.466-.296 2.2-.444l2.27-.46c.67-.134 1.34-.27 2.01-.403.22-.043.442-.088.663-.106.31-.025.523.17.554.482.008.073.012.148.012.223.002 1.91.002 3.822 0 5.732z"/>
+      </g>
+      <g id="link-itunes" data-hit="link:itunes">
+        <rect x="204" y="652" width="38" height="30" rx="8" fill="url(#thumb)" stroke="#5b6570" stroke-width="0.8" filter="url(#raised)"/>
+        <path transform="translate(214 658) scale(0.75)" fill="#c93fa0" d="M11.977 23.999c-2.483 0-4.898-.777-6.954-2.262a11.928 11.928 0 01-4.814-7.806A11.954 11.954 0 012.3 4.994 11.85 11.85 0 0110.08.159a11.831 11.831 0 018.896 2.104 11.933 11.933 0 014.815 7.807 11.958 11.958 0 01-2.091 8.937 11.855 11.855 0 01-7.78 4.835 12.17 12.17 0 01-1.943.157zm-6.474-2.926a11.022 11.022 0 008.284 1.96 11.044 11.044 0 007.246-4.504c3.583-5.003 2.445-12.003-2.538-15.603a11.022 11.022 0 00-8.284-1.96A11.046 11.046 0 002.966 5.47C-.618 10.474.521 17.473 5.503 21.073zm10.606-3.552a2.08 2.08 0 001.458-1.468l.062-.216.008-5.786c.006-4.334 0-5.814-.024-5.895a.535.535 0 00-.118-.214.514.514 0 00-.276-.073c-.073 0-.325.035-.56.078-1.041.19-7.176 1.411-7.281 1.45a.786.786 0 00-.399.354l-.065.128s-.031 9.07-.078 9.172a.7.7 0 01-.376.35 9.425 9.425 0 01-.609.137c-1.231.245-1.688.421-2.075.801-.22.216-.382.51-.453.82-.067.294-.045.736.051 1.005.1.281.262.521.473.71.192.148.419.258.674.324.563.144 1.618-.016 2.158-.328a2.36 2.36 0 00.667-.629c.06-.089.15-.268.2-.399.176-.456.181-8.581.204-8.683a.44.44 0 01.32-.344c.147-.04 6.055-1.207 6.222-1.23.146-.02.284.027.36.12a.29.29 0 01.109.096c.048.07.051.213.058 2.785.008 2.96.012 2.892-.149 3.079-.117.136-.263.189-.864.31-.914.188-1.226.276-1.576.447-.437.213-.679.446-.867.835a1.58 1.58 0 00-.182.754c.001.49.169.871.55 1.245.035.034.069.066.104.097.192.148.387.238.633.294.37.082 1.124.025 1.641-.126z"/>
+      </g>
+      <g id="link-youtubemusic" data-hit="link:youtubemusic">
+        <rect x="248" y="652" width="38" height="30" rx="8" fill="url(#thumb)" stroke="#5b6570" stroke-width="0.8" filter="url(#raised)"/>
+        <path transform="translate(258 658) scale(0.75)" fill="#e60000" d="M12 0C5.376 0 0 5.376 0 12s5.376 12 12 12 12-5.376 12-12S18.624 0 12 0zm0 19.104c-3.924 0-7.104-3.18-7.104-7.104S8.076 4.896 12 4.896s7.104 3.18 7.104 7.104-3.18 7.104-7.104 7.104zm0-13.332c-3.432 0-6.228 2.796-6.228 6.228S8.568 18.228 12 18.228s6.228-2.796 6.228-6.228S15.432 5.772 12 5.772zM9.684 15.54V8.46L15.816 12l-6.132 3.54z"/>
+      </g>
+      <g id="link-youtube" data-hit="link:youtube">
+        <rect x="302" y="648" width="94" height="38" rx="11" fill="url(#thumb)" stroke="#5b6570" stroke-width="0.8" filter="url(#raised)"/>
+        <path transform="translate(332 650) scale(1.4167)" fill="#ff0000" d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/>
+      </g>
+    </g>
   </g>
 </svg>

@@ -33,12 +33,24 @@ This copies the file in as `NN-author-song.mp3` (NN = playlist order) with the
 tags written; your original file isn't changed. The build fails if a track has
 no title/author tag or is over the size limit.
 
+## Running line
+
+The line scrolling at the top of the LCD comes from [public/ticker.txt](public/ticker.txt):
+
+```
+text - Anything you want to show
+link - https://example.com
+```
+
+Clicking the line opens the link in a new tab. Without a `link` it is plain text; without
+`text` the line is empty. Another file can be set with `tickerUrl` / the `ticker` attribute.
+
 ## Visuals
 
 The visual screen runs [Butterchurn](https://github.com/jberg/butterchurn) (MilkDrop in
 WebGL2) with the 100 presets of the base `butterchurn-presets` pack (both MIT). Both are
 loaded lazily after the player. **NEXT** cross-fades to the next random preset; **PLAY RND**
-does so every 5 s.
+does so every 5 s and is on by default.
 
 Presets are dealt from a random list of 32 distinct ones (`DECK_SIZE` in
 [src/visuals/presets.ts](src/visuals/presets.ts)); when it runs out, a new list is drawn
