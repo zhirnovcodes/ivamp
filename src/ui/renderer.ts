@@ -15,6 +15,7 @@ import {
   LCD,
   LINKS,
   PLAYLIST,
+  RANDOM,
   SEEK,
   TICKER,
   VIS_AUTO_LED,
@@ -51,6 +52,8 @@ export class Renderer {
   private visInfoText = '';
   private readonly titleFit = new Map<string, string>();
   private readonly icons = new Map<string, Path2D>();
+  private readonly randomLines = new Path2D(RANDOM.lines);
+  private readonly randomArrows = new Path2D(RANDOM.arrows);
 
   constructor(canvas: HTMLCanvasElement, view: ViewState) {
     this.canvas = canvas;
@@ -121,6 +124,7 @@ export class Renderer {
     this.drawVolume();
     animating = this.drawVisPanel(dt) || animating;
     this.drawPlaylist();
+    this.drawRandom();
     this.drawFooter();
     this.drawLinks();
     this.drawFocus();
@@ -478,14 +482,28 @@ export class Renderer {
         ctx.fillRect(p.clip.x, y, p.clip.w, p.rowHeight);
       }
       ctx.font = `${isCurrent ? 'bold ' : ''}12px ${FONT_UI}`;
-      ctx.fillStyle = v.failed.has(i) ? '#6c7f99' : isCurrent ? '#ffffff' : '#d9e6f5';
+      ctx.fillStyle = isCurrent ? (v.failed.has(i) ? '#c3d0e2' : '#ffffff') : v.failed.has(i) ? '#6c7f99' : '#d9e6f5';
       const len = formatLength(track.duration);
       ctx.textAlign = 'right';
       ctx.fillText(len, p.durationX, y + 13);
       const lenW = ctx.measureText(len).width;
       ctx.textAlign = 'left';
       const label = `${i + 1}. ${trackLabel(track)}`;
-      ctx.fillText(this.fit(label, p.durationX - lenW - 10 - p.textX, isCurrent), p.textX, y + 13);
+      let labelEnd = p.durationX - lenW - 10;
+      // Load status, between the name and the length.
+      const failed = v.failed.has(i);
+      const status = failed ? 'ERROR LOADING' : v.downloading === i ? 'LOADING' : '';
+      if (status) {
+        ctx.save();
+        ctx.font = `bold 9px ${FONT_UI}`;
+        labelEnd -= ctx.measureText(status).width;
+        // Dark blue on the highlighted row; a step lighter on the (dark blue) list, where it would vanish.
+        ctx.fillStyle = failed ? (isCurrent ? '#5c0f1c' : '#c4606a') : isCurrent ? '#0f2b55' : '#3f7fd0';
+        ctx.fillText(status, labelEnd, y + 12);
+        ctx.restore();
+        labelEnd -= 8;
+      }
+      ctx.fillText(this.fit(label, labelEnd - p.textX, isCurrent), p.textX, y + 13);
     }
     // The bezel's shadow also falls on the rows.
     const shade = ctx.createLinearGradient(0, p.clip.y, 0, p.clip.y + 6);
@@ -543,6 +561,39 @@ export class Renderer {
     ctx.textAlign = 'left';
   }
 
+  /** Random toggle: blue face while on, plus hover / pressed shading. The idle button is in the static frame. */
+  private drawRandom() {
+    const ctx = this.ctx;
+    const v = this.view;
+    const { x, y, w, h, radius } = RANDOM.face;
+    const id: HitId = { kind: 'random' };
+    if (v.random) {
+      const g = ctx.createLinearGradient(0, y, 0, y + h);
+      g.addColorStop(0, '#d6e8ff');
+      g.addColorStop(0.5, '#8fbcf0');
+      g.addColorStop(1, '#3f78cc');
+      ctx.fillStyle = g;
+      roundRect(ctx, x, y, w, h, radius);
+      ctx.fill();
+      ctx.strokeStyle = '#2a5aa6';
+      ctx.lineWidth = 0.8;
+      ctx.stroke();
+      ctx.strokeStyle = ctx.fillStyle = '#0f2b55';
+      ctx.lineWidth = 1.5;
+      ctx.save();
+      ctx.translate(0, RANDOM.iconDy);
+      ctx.stroke(this.randomLines);
+      ctx.fill(this.randomArrows);
+      ctx.restore();
+    }
+    const pressed = sameHit(v.pressed, id) && sameHit(v.hover, id);
+    if (pressed || (sameHit(v.hover, id) && !v.pressed)) {
+      ctx.fillStyle = pressed ? 'rgba(20, 40, 70, 0.22)' : 'rgba(255, 255, 255, 0.25)';
+      roundRect(ctx, x, y, w, h, radius);
+      ctx.fill();
+    }
+  }
+
   /** Hover / pressed shading; the buttons themselves are in the static frame. */
   private drawLinks() {
     const ctx = this.ctx;
@@ -580,6 +631,9 @@ export class Renderer {
     } else if (f.kind === 'link') {
       const l = LINKS.find((l) => l.id === f.id)!;
       roundRect(ctx, l.x - 2, l.y - 2, l.w + 4, l.h + 4, l.radius + 2);
+    } else if (f.kind === 'random') {
+      const r = RANDOM.face;
+      roundRect(ctx, r.x - 2, r.y - 2, r.w + 4, r.h + 4, r.radius + 2);
     } else if (f.kind === 'ticker') {
       ctx.rect(TICKER.x, TICKER.y, TICKER.w, TICKER.h);
     } else if (f.kind === 'row') {

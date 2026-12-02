@@ -110,8 +110,18 @@ export const PLAYLIST = {
   scrollInner: { x: 388, y: 469 + DY_LIST, w: 7, h: 160 },
 };
 
+/** Random-order toggle, left of the footer. `hit` is taller than the button so it is easy to tap on phones. */
+export const RANDOM = {
+  hit: { x: 20, y: 636 + DY_LIST, w: 51, h: 34 },
+  face: { x: 26, y: 644 + DY_LIST, w: 40, h: 18, radius: 5 },
+  /** The icon paths are in desktop coordinates; move them down by this. */
+  iconDy: DY_LIST,
+  lines: 'M36 649.5 h4 L49 656.5 h4 M36 656.5 h4 L49 649.5 h4',
+  arrows: 'M52.5 646.7 L57 649.5 L52.5 652.3 Z M52.5 653.7 L57 656.5 L52.5 659.3 Z',
+};
+
 export const FOOTER = {
-  countX: 34,
+  countX: 84,
   totalX: 390,
   y: 657.5 + DY_LIST,
 };

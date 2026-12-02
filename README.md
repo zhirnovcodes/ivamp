@@ -33,6 +33,11 @@ This copies the file in as `NN-author-song.mp3` (NN = playlist order) with the
 tags written; your original file isn't changed. The build fails if a track has
 no title/author tag or is over the size limit.
 
+At most three tracks are kept in memory (current, next, previous), downloaded one at a time
+and only after the first interaction. When a download receives no data for 10 s
+(`LOAD_TIMEOUT_MS` in [src/shared/constants.ts](src/shared/constants.ts)), the track is marked
+ERROR LOADING and skipped until the page is reloaded.
+
 ## Running line
 
 The line scrolling at the top of the LCD comes from [public/ticker.txt](public/ticker.txt):

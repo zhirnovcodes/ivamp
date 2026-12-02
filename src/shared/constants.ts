@@ -19,5 +19,8 @@ export const TICK_HZ = 30;
 /** FFT size used for the band analysis. */
 export const FFT_SIZE = 4096;
 
+/** A track download that receives no data for this long fails with "ERROR LOADING". Slow downloads are fine. */
+export const LOAD_TIMEOUT_MS = 10_000;
+
 /** Max MP3 file size accepted by the manifest and add-track scripts (decoder Worker holds the whole file). */
 export const MAX_TRACK_BYTES = 16 * 1024 * 1024;

@@ -70,6 +70,12 @@ export function createA11yMirror(c: Controller, vis: VisualHost, redraw: () => v
   const list = document.createElement('ol');
   list.setAttribute('aria-label', 'Playlist');
 
+  const random = document.createElement('button');
+  random.type = 'button';
+  random.textContent = 'Random order';
+  random.addEventListener('click', () => c.toggleRandom());
+  focusOn(random, () => ({ kind: 'random' }));
+
   const visPanel = document.createElement('div');
   visPanel.setAttribute('role', 'group');
   visPanel.setAttribute('aria-label', 'Visuals');
@@ -123,7 +129,7 @@ export function createA11yMirror(c: Controller, vis: VisualHost, redraw: () => v
   ticker.hidden = true;
   focusOn(ticker, () => ({ kind: 'ticker' }));
 
-  root.append(status, ticker, transport, seek, volume, visPanel, list, links);
+  root.append(status, ticker, transport, seek, volume, visPanel, list, random, links);
 
   let listKey = '';
   let shownTicker = v.ticker;
@@ -136,11 +142,10 @@ export function createA11yMirror(c: Controller, vis: VisualHost, redraw: () => v
     if (key !== listKey) {
       listKey = key;
       list.replaceChildren(
-        ...v.tracks.map((t, i) => {
+        ...v.tracks.map((_, i) => {
           const li = document.createElement('li');
           const btn = document.createElement('button');
           btn.type = 'button';
-          btn.textContent = `${trackLabel(t)} (${formatLength(t.duration)})`;
           btn.addEventListener('click', () => c.playTrack(i));
           focusOn(btn, () => ({ kind: 'row', index: i }));
           li.append(btn);
@@ -148,7 +153,12 @@ export function createA11yMirror(c: Controller, vis: VisualHost, redraw: () => v
         }),
       );
     }
+    random.setAttribute('aria-pressed', String(v.random));
     list.querySelectorAll('button').forEach((b, i) => {
+      const t = v.tracks[i];
+      const note = v.failed.has(i) ? ', error loading' : v.downloading === i ? ', loading' : '';
+      const text = `${trackLabel(t)} (${formatLength(t.duration)})${note}`;
+      if (b.textContent !== text) b.textContent = text;
       if (i === v.current) b.setAttribute('aria-current', 'true');
       else b.removeAttribute('aria-current');
     });

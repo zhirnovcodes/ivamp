@@ -25,6 +25,8 @@ Vector source: [`design/ivamp-frame.svg`](../design/ivamp-frame.svg) (424 × 742
 | **Transport** | Prev, Play, Pause, Stop, Next. Active state is highlighted (e.g. Play glows blue while playing). |
 | **Volume** | Horizontal slider 0–100 %, click or drag. Applied on the audio thread with a short ramp, so changes don't click. |
 | **Playlist** | Track number, name and length per row; current track highlighted; click a row to play it; mouse-wheel / scrollbar scrolling when the list overflows. |
+| **Random** | Toggle button with a shuffle icon, left of the footer; off by default. Lit blue while on. |
+| **Load status** | `LOADING` / `ERROR LOADING` between the name and the length of a playlist row (§7). |
 | **Footer** | Track count and total playlist length. |
 | **Links** | Icon buttons at the bottom of the playlist panel: Bandcamp, SoundCloud, Spotify, Apple Music, iTunes, YouTube Music and a larger YouTube button. Each opens in a new tab. URLs are in `LINKS` (`src/ui/layout.ts`). |
 | **Tracks** | MP3 files, **max 16 MB each**, committed to the repo (`public/tracks/`). Every file must carry ID3 metadata: **song name** (TIT2), **author** (TPE1), **length** (TLEN). Listed in a generated manifest. |
@@ -36,9 +38,10 @@ Vector source: [`design/ivamp-frame.svg`](../design/ivamp-frame.svg) (424 × 742
 
 ### Prev / Next / end-of-track rules
 
-- **Next** at the last track wraps to the first.
+- **Next** at the last track wraps to the first; tracks that failed to load are skipped.
 - **Prev** restarts the current track if more than 3 s have played, otherwise goes to the previous track.
-- When a track ends, the next one starts automatically. After the last track, playback stops (no repeat).
+- When a track ends, the next one starts automatically. After the last track the playlist starts over; in random order, with a new shuffle.
+- **Random** counts from the current track: every other track plays once before any repeats. A track picked by hand is played next and the rest of the shuffle stays ahead. Switching random off continues from the current track in playlist order.
 - **Stop** resets the position to 0:00. **Play** after Stop starts from 0:00, after Pause it resumes.
 
 ---
@@ -66,7 +69,7 @@ Three execution contexts:
 
 ### Why stream instead of decoding the whole file
 
-A 10–16 MB MP3 decodes to raw 32-bit float PCM of roughly **85 MB (320 kbps, ~4 min) up to ~230 MB (128 kbps, ~11 min)**, which is too much for phones. Streaming keeps the cost per active track at about **12–18 MB** (see §7).
+A 10–16 MB MP3 decodes to raw 32-bit float PCM of roughly **85 MB (320 kbps, ~4 min) up to ~230 MB (128 kbps, ~11 min)**, which is too much for phones. Streaming keeps the cost of the playing track at about **12–18 MB**, plus the MP3 bytes in the track cache (see §7).
 
 ### Why AudioWorklet and not `<audio>` + `AnalyserNode`
 
@@ -93,7 +96,7 @@ All messages are plain objects with a `type` field. Types live in `src/shared/pr
 | `stop` | — | Pause and seek to 0. |
 | `seek` | `{ seconds }` | Jump to position (clamped to `[0, duration]`). |
 | `volume` | `{ value }` (0…1) | Target gain; ramped over ~20 ms. |
-| `unload` | — | Fade out and drop the current track (sent when another track starts loading). |
+| `unload` | — | Fade out and drop the current track (sent when another track is opened, or when the player has to wait for a download). |
 
 Prev / Next / playlist-click are resolved on the main thread (it owns the playlist) and turn into `open` (+ `play` via `autoplay`).
 
@@ -188,7 +191,8 @@ All buffers (FFT scratch, window table, band ranges) are allocated once in the c
 | Visual screen | bezel `34, 236, 356×152`; visual canvas over the inner rect `36, 238, 352×148` | dblclick → fullscreen |
 | Visual controls | y = 400, h = 16 (x / width): label `34/177`, NEXT `221/56`, PLAY RND `280/72` (LED at 290, 408), FULLSCREEN `364/24` | `vis-info` `vis-next` `vis-auto` `vis-fullscreen` |
 | Playlist | list `24, 464, 376×170`; row i: y = 468 + 18·i, h = 18 (9 visible rows); scrollbar `387, 468, 9×162` | `track:i`, `scroll` |
-| Footer | `24, 642, 376×22` | — |
+| Random | cavity `24, 642, 44×22` (as tall as the footer); button `26, 644, 40×18`; hit `20, 636, 51×34` | `random` |
+| Footer | `74, 642, 326×22` | — |
 | Links | six buttons 38×30 at x = 28 + 44·i, y = 680; YouTube `302, 676, 94×38` | `link:id` |
 
 Depth comes from three SVG filters, rasterised once with the static layer: `panelShadow` (floating panels), `cavity` (recesses), `raised` (buttons, caps). Light comes from the top.
@@ -217,7 +221,8 @@ Same player, logical size **424 × 786**. Differences from the map above:
 | Click button | Command (button shows pressed state on pointerdown). |
 | Click / drag seek | Preview position while dragging, send `seek` on pointerup. |
 | Click / drag volume | Send `volume` while dragging (throttled to one per frame). |
-| Click playlist row | Open + play that track. |
+| Click playlist row | Open + play that track (nothing happens on an `ERROR LOADING` row). |
+| Click random | Toggle random order. |
 | Wheel over playlist | Scroll by rows. |
 | Double-click / double-tap visual screen | Open fullscreen visual (double-click / double-tap / Esc closes it). Detected from two `click`s, as touch browsers don't fire `dblclick` reliably. |
 | Click visual credit | Opens the visuals author's site. |
@@ -267,14 +272,29 @@ The visual screen and the fullscreen view run **Butterchurn** with the base `but
 
 ### Loading flow
 
-1. Click play / row → main thread `fetch`es the MP3 as an `ArrayBuffer` (≤ 16 MB).
-2. Bytes are transferred to the Decoder Worker with `open`.
+1. Click play / row → the MP3 is taken from the track cache, or `fetch`ed into it (≤ 16 MB).
+2. A copy of the bytes is transferred to the Decoder Worker with `open`.
 3. Worker indexes frames, sends `format` to the worklet, starts streaming `pcm` chunks.
 4. Worklet posts `loaded`; playback starts as soon as the first chunk arrives (typically < 100 ms after the download completes).
 
-While the download is in progress the LCD shows the track name and `--:--`.
+### Track cache and order
 
-### Memory budget (per active track)
+Two interfaces, both used only by `controller.ts`:
+
+- **`AudioCache`** (`engine/track-cache.ts`): `load`, `unload`, `isLoading`, `get`.
+- **`TrackOrder`** (`engine/track-order.ts`): `generate`, `current`, `moveNext` / `movePrev`, `peekNext` / `peekPrev`, `jumpTo`, `snapshot`; works with track indices. The next round is dealt when somebody peeks past the end, so its first track is loaded before the playlist starts over.
+
+The controller keeps **three tracks** in memory: current, next, previous. It re-evaluates them on next / prev, a row click, the random toggle and at the end of a track; whatever left the window is unloaded. Downloads run one at a time in that order, so a track the user is waiting for never competes with a prefetch. Nothing is downloaded before the first interaction.
+
+**Waiting for a download:**
+
+- A track is playing → it keeps playing until the new one is ready. Pause or Stop drops the new one.
+- Nothing is playing → the player waits in PLAY mode; the LCD shows the track name and `--:--`. Stop or Pause cancels.
+- Next, Prev, Random or another row interrupts the download. Random while nothing plays moves on to the next track of the new order.
+
+**Errors:** a network error, a non-audio response, an undecodable file or a download that receives no data for **10 s** (`LOAD_TIMEOUT_MS`; slow but steady downloads are fine) marks the track `ERROR LOADING`. It is never requested or played again until the page is reloaded. Next / Prev / Play and auto-advance go on to the next playable track; after a row click the player keeps playing the old track, or stops if there is none.
+
+### Memory budget
 
 | Item | Size |
 |---|---|
@@ -282,9 +302,10 @@ While the download is in progress the LCD shows the track name and `--:--`.
 | Frame index | ~40 KB |
 | PCM queue (3 s × 2 ch × 44 100 × 4 B) + recycled chunks | ~1.1 MB |
 | WASM decoder | ~0.1 MB |
-| **Total** | **~12–18 MB** (e.g. ~16 MB for the current 15 MB track) |
+| Track cache (current, next, previous) | ≤ 48 MB |
+| **Total** | **≤ ~66 MB** (~50 MB with the current tracks) |
 
-The previous track's bytes are released on `open`. **No prefetch by default**; optionally the next track's bytes can be fetched during the last 20 s of the current one (adds ≤ 16 MB briefly, gives a near-gapless transition).
+The Worker releases the previous track's bytes on `open`.
 
 ### Autoplay policy
 
@@ -351,7 +372,9 @@ ivamp/
 │  │  └─ mp3-index.ts          ID3 skip, frame scan, Xing/LAME parsing
 │  ├─ engine/
 │  │  ├─ engine.ts             AudioContext, worklet node, worker, MessageChannel wiring
-│  │  └─ loader.ts             manifest + fetch
+│  │  ├─ loader.ts             manifest + running line
+│  │  ├─ track-cache.ts        downloaded MP3s: load / unload / is loading
+│  │  └─ track-order.ts        sequential / random order of track indices
 │  ├─ ui/
 │  │  ├─ renderer.ts           static + dynamic layers, rAF loop
 │  │  ├─ layout.ts             rects from the SVG (table in §6)

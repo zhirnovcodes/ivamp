@@ -2,7 +2,7 @@
  * Main-thread side of the audio engine.
  * Creates the AudioContext, the worklet node and the decoder Worker, wires the
  * private MessageChannel between them, and exposes a small command API.
- * It never touches PCM: it only fetches MP3 bytes and hands them to the Worker.
+ * It never touches PCM: it only hands MP3 bytes to the Worker.
  */
 import processorUrl from '../audio/ivamp-processor.ts?worker&url';
 import type { AudioToMain, DecoderToMain, MainToAudio, MainToDecoder } from '../shared/protocol.ts';
@@ -17,7 +17,6 @@ export class AudioEngine {
   private node: AudioWorkletNode | null = null;
   private worker: Worker | null = null;
   private ready: Promise<{ ctx: AudioContext; node: AudioNode }> | null = null;
-  private fetchAbort: AbortController | null = null;
   private volume = 0.75;
   private readonly events: EngineEvents;
 
@@ -68,25 +67,17 @@ export class AudioEngine {
     if (this.ctx && this.ctx.state !== 'running') await this.ctx.resume();
   }
 
-  /** Fetches the MP3 and starts decoding it. Cancels any load still in progress. */
-  async open(trackId: string, url: string, autoplay: boolean): Promise<void> {
+  /** Replaces the current track. `bytes` is transferred to the Worker: pass a copy to keep it. */
+  async open(trackId: string, bytes: ArrayBuffer, autoplay: boolean): Promise<void> {
     await this.init();
-    this.fetchAbort?.abort();
-    const abort = new AbortController();
-    this.fetchAbort = abort;
     this.toAudio({ type: 'unload' });
-    try {
-      const res = await fetch(url, { signal: abort.signal });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const bytes = await res.arrayBuffer();
-      if (abort.signal.aborted) return;
-      this.toDecoder({ type: 'open', trackId, bytes, autoplay }, [bytes]);
-    } catch (e) {
-      if (abort.signal.aborted) return;
-      this.events.onError(trackId, e instanceof Error ? e.message : String(e));
-    } finally {
-      if (this.fetchAbort === abort) this.fetchAbort = null;
-    }
+    this.toDecoder({ type: 'open', trackId, bytes, autoplay }, [bytes]);
+  }
+
+  /** Drops the current track, or one that is still being opened. */
+  unload() {
+    this.toAudio({ type: 'unload' });
+    this.toDecoder({ type: 'close' });
   }
 
   play() {
@@ -108,7 +99,6 @@ export class AudioEngine {
   }
 
   async destroy(): Promise<void> {
-    this.fetchAbort?.abort();
     this.worker?.terminate();
     this.node?.disconnect();
     await this.ctx?.close();

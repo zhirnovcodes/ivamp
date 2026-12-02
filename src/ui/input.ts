@@ -9,6 +9,7 @@ import {
   HEIGHT,
   LINKS,
   PLAYLIST,
+  RANDOM,
   SEEK,
   TICKER,
   VIS_BUTTONS,
@@ -33,6 +34,7 @@ export function hitTest(v: ViewState, x: number, y: number): HitId | null {
     if (inRect(l, x, y)) return { kind: 'link', id: l.id };
   }
   if (v.ticker.text && v.ticker.link && inRect(TICKER, x, y)) return { kind: 'ticker' };
+  if (inRect(RANDOM.hit, x, y)) return { kind: 'random' };
   if (inRect(SEEK.hit, x, y)) return { kind: 'seek' };
   if (inRect(VOLUME.hit, x, y)) return { kind: 'volume' };
   if (inRect(PLAYLIST.scrollHit, x, y) && v.tracks.length * PLAYLIST.rowHeight > PLAYLIST.viewHeight) {
@@ -131,8 +133,9 @@ export function attachInput(
     const hit = hitTest(v, x, y);
     // While dragging a slider, keep it highlighted.
     v.hover = p && (p.kind === 'seek' || p.kind === 'volume' || p.kind === 'scroll') ? p : hit;
-    canvas.style.cursor = hit && hit.kind !== 'scroll' ? 'pointer' : 'default';
-    canvas.title = hit?.kind === 'link' ? LINKS.find((l) => l.id === hit.id)!.label : '';
+    const inert = !hit || hit.kind === 'scroll' || (hit.kind === 'row' && v.failed.has(hit.index));
+    canvas.style.cursor = inert ? 'default' : 'pointer';
+    canvas.title = hit?.kind === 'link' ? LINKS.find((l) => l.id === hit.id)!.label : hit?.kind === 'random' ? 'Random order' : '';
     redraw();
   };
 
@@ -154,6 +157,8 @@ export function attachInput(
       window.open(LINKS.find((l) => l.id === p.id)!.url, '_blank', 'noopener,noreferrer');
     } else if (p.kind === 'ticker' && sameHit(p, hit)) {
       window.open(v.ticker.link, '_blank', 'noopener,noreferrer');
+    } else if (p.kind === 'random' && sameHit(p, hit)) {
+      c.toggleRandom();
     } else if (p.kind === 'row' && sameHit(p, hit)) {
       c.playTrack(p.index);
     }

@@ -24,6 +24,7 @@ export type HitId =
   | { kind: 'volume' }
   | { kind: 'row'; index: number }
   | { kind: 'scroll' }
+  | { kind: 'random' }
   | { kind: 'vis'; id: VisButtonId }
   | { kind: 'link'; id: LinkId }
   | { kind: 'ticker' };
@@ -38,9 +39,14 @@ export interface Ticker {
 export interface ViewState {
   tracks: Track[];
   current: number;
-  /** Tracks that failed to load (shown dimmed). */
+  /** Tracks that failed to load: marked "ERROR LOADING", never tried again until the page is reloaded. */
   failed: Set<number>;
+  /** Track being downloaded (marked "LOADING" in the playlist), -1 if none. */
+  downloading: number;
+  /** Random play order (toggle button left of the footer). */
+  random: boolean;
   state: PlayState;
+  /** Nothing is audible yet: the current track is being downloaded or opened. */
   loading: boolean;
   buffering: boolean;
   position: number;
@@ -67,6 +73,8 @@ export function createViewState(): ViewState {
     tracks: [],
     current: 0,
     failed: new Set(),
+    downloading: -1,
+    random: false,
     state: 'stopped',
     loading: false,
     buffering: false,

@@ -16,6 +16,9 @@ declare const self: DedicatedWorkerGlobalScope;
 let audio: MessagePort | null = null;
 const decoder = new MPEGDecoder({ enableGapless: false });
 
+/** Bumped by every `open` / `close`, so an `open` that was overtaken never reaches the audio thread. */
+let latestOpen = 0;
+
 let trackId = '';
 let bytes: Uint8Array | null = null;
 let index: Mp3Index | null = null;
@@ -114,7 +117,8 @@ function seek(gen: number, sample: number, frames: number) {
   pump();
 }
 
-async function open(msg: Extract<MainToDecoder, { type: 'open' }>) {
+async function open(msg: Extract<MainToDecoder, { type: 'open' }>, seq: number) {
+  if (seq !== latestOpen) return;
   trackId = msg.trackId;
   bytes = null;
   index = null;
@@ -123,6 +127,7 @@ async function open(msg: Extract<MainToDecoder, { type: 'open' }>) {
     const b = new Uint8Array(msg.bytes);
     const idx = indexMp3(b);
     await decoder.reset();
+    if (seq !== latestOpen) return;
     bytes = b;
     index = idx;
     rawEnd = idx.startSkip + idx.totalSamples;
@@ -168,10 +173,13 @@ self.onmessage = (e: MessageEvent<MainToDecoder>) => {
       audio = msg.port;
       audio.onmessage = (ev: MessageEvent<AudioToDecoder>) => enqueue(() => onAudioMessage(ev.data));
       break;
-    case 'open':
-      enqueue(() => open(msg));
+    case 'open': {
+      const seq = ++latestOpen;
+      enqueue(() => open(msg, seq));
       break;
+    }
     case 'close':
+      latestOpen++;
       enqueue(() => {
         bytes = null;
         index = null;
