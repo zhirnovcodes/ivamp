@@ -1,17 +1,19 @@
 /**
  * Runs Butterchurn (MilkDrop) on the player's small screen or in fullscreen.
- * Owns the preset order, NEXT, PLAY RND (auto-switch every 5 s) and the fullscreen
+ * Owns the preset order, NEXT, PLAY RND (auto-switch) and the fullscreen
  * view. There is one canvas and one visualizer; the canvas moves between the two.
  * Butterchurn and the presets are loaded lazily, so they don't delay the player, and
  * run in a Worker (backend.ts), so they don't block it.
  */
+import { FpsWatch } from '../shared/fps-watch.ts';
 import { FrameLimiter } from '../shared/frame-limiter.ts';
 import { MOBILE } from '../ui/layout.ts';
 import { AudioSampler, type AudioTap } from './audio-sampler.ts';
 import { startVisuals, type VisualBackend } from './backend.ts';
+import { HEAVY_PRESETS } from './heavy-presets.ts';
 import { PresetDeck, VISUAL_CREDIT, presetInfo, type PresetInfo } from './presets.ts';
 
-export const AUTO_SWITCH_MS = 5000;
+export const AUTO_SWITCH_MS = MOBILE ? 20_000 : 10_000;
 /** Cross-fade between presets, seconds. */
 export const BLEND_SEC = 1.5;
 /** Longest side of the backing store; larger (fullscreen) views are upscaled. */
@@ -20,6 +22,11 @@ export const MAX_RENDER_SIDE = MOBILE ? 640 : 1920;
 const MAX_PIXEL_RATIO = MOBILE ? 1 : Infinity;
 /** Most frames per second. */
 const MAX_FPS = MOBILE ? { small: 20, fullscreen: 30 } : { small: Infinity, fullscreen: Infinity };
+/**
+ * Light mode: what a phone that can't hold MAX_FPS gets until the page is reloaded.
+ * It also skips the heavy presets and the cross-fade, which runs two presets at once.
+ */
+const LIGHT = { renderSide: 480, fps: 15 };
 /**
  * Most frames being drawn at a time: frames queued up behind a busy GPU would hold up the rest of the page.
  * Waiting for every single one misses some screen refreshes, so desktops, which aim for all of them, get two.
@@ -76,6 +83,9 @@ export class VisualHost {
   private status = 'Loading visuals…';
   private raf = 0;
   private readonly limiters = { small: new FrameLimiter(MAX_FPS.small), fullscreen: new FrameLimiter(MAX_FPS.fullscreen) };
+  private readonly lightLimiter = new FrameLimiter(LIGHT.fps);
+  private readonly fpsWatch = new FpsWatch();
+  private light = false;
   private auto = false;
   private autoTimer = 0;
   private visible = true;
@@ -148,7 +158,7 @@ export class VisualHost {
     if (!this.backend) return;
     const name = this.deck.next();
     if (name === undefined) return;
-    this.backend.loadPreset(name, this.preset === undefined ? 0 : BLEND_SEC);
+    this.backend.loadPreset(name, this.preset === undefined || this.light ? 0 : BLEND_SEC);
     this.preset = name;
     this.start();
     this.opts.onChange();
@@ -196,6 +206,7 @@ export class VisualHost {
     });
     this.opts.fullscreenParent.append(el);
     this.fullscreen = el;
+    this.fpsWatch.reset();
     this.fsObserver = new ResizeObserver(() => this.resize());
     this.fsObserver.observe(el);
     el.append(this.canvas);
@@ -211,6 +222,7 @@ export class VisualHost {
     const el = this.fullscreen;
     if (!el) return;
     this.fullscreen = null;
+    this.fpsWatch.reset();
     this.fsObserver?.disconnect();
     this.fsObserver = null;
     clearTimeout(this.hintTimer);
@@ -273,7 +285,10 @@ export class VisualHost {
   private start() {
     const watched = this.active && (this.visible || this.fullscreen !== null);
     if (!this.backend || this.preset === undefined || !watched) this.halt();
-    else if (!this.raf) this.raf = requestAnimationFrame(this.frame);
+    else if (!this.raf) {
+      this.fpsWatch.reset();
+      this.raf = requestAnimationFrame(this.frame);
+    }
   }
 
   private halt() {
@@ -283,7 +298,9 @@ export class VisualHost {
 
   private frame = (now: number) => {
     this.raf = requestAnimationFrame(this.frame);
-    if (this.inFlight >= MAX_IN_FLIGHT || now < this.restUntil || !this.limiters[this.mode].due(now)) return;
+    if (MOBILE && !this.light && this.fpsWatch.tooSlow(now, MAX_FPS[this.mode])) this.goLight();
+    const limiter = this.light ? this.lightLimiter : this.limiters[this.mode];
+    if (this.inFlight >= MAX_IN_FLIGHT || now < this.restUntil || !limiter.due(now)) return;
     void this.draw();
   };
 
@@ -292,11 +309,21 @@ export class VisualHost {
     this.inFlight++;
     try {
       const gpuMs = await this.backend.render(this.sampler.read());
+      this.fpsWatch.count();
       // The page is drawn by the same GPU: leave it as much time as the visual took.
       if (MOBILE) this.restUntil = performance.now() + gpuMs;
     } finally {
       this.inFlight--;
     }
+  }
+
+  private goLight() {
+    if (!this.backend) return;
+    this.light = true;
+    console.info('[ivamp] slow device: lighter visuals');
+    this.resize();
+    this.deck = new PresetDeck(this.backend.names.filter((n) => !HEAVY_PRESETS.has(n)));
+    if (this.preset !== undefined && HEAVY_PRESETS.has(this.preset)) this.next();
   }
 
   private get mode(): 'small' | 'fullscreen' {
@@ -305,7 +332,8 @@ export class VisualHost {
 
   private renderSize(): { width: number; height: number } {
     const r = (this.fullscreen ?? this.opts.slot).getBoundingClientRect();
-    const scale = Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO, MAX_RENDER_SIDE / Math.max(1, r.width, r.height));
+    const maxSide = this.light ? LIGHT.renderSide : MAX_RENDER_SIDE;
+    const scale = Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO, maxSide / Math.max(1, r.width, r.height));
     return { width: Math.max(1, Math.round(r.width * scale)), height: Math.max(1, Math.round(r.height * scale)) };
   }
 

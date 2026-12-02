@@ -7,6 +7,12 @@ declare module 'butterchurn' {
     timeByteArrayR: Uint8Array<ArrayBuffer>;
   }
   export interface Visualizer {
+    /** Internals, used to free what Butterchurn doesn't. */
+    renderer: {
+      prevWarpShader: { shaderProgram: WebGLProgram };
+      prevCompShader: { shaderProgram: WebGLProgram };
+      targetTexture: WebGLTexture;
+    };
     loadPreset(preset: object, blendSeconds?: number): void;
     setRendererSize(width: number, height: number): void;
     render(opts: { audioLevels: AudioSamples }): void;
@@ -22,6 +28,13 @@ declare module 'butterchurn' {
 }
 
 declare module 'butterchurn-presets' {
-  const presets: { getPresets(): Record<string, object> };
+  /** The `uses…` flags are ours. */
+  export interface Preset {
+    waves: Array<{ usesMegabuf?: boolean }>;
+    shapes: Array<{ usesMegabuf?: boolean }>;
+    usesMegabuf?: boolean;
+    usesGmegabuf?: boolean;
+  }
+  const presets: { getPresets(): Record<string, Preset> };
   export default presets;
 }

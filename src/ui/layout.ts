@@ -91,7 +91,7 @@ export const VIS_BUTTONS: Array<Rect & { id: VisButtonId; label: string }> = [
   {
     id: 'auto',
     ...(MOBILE ? { x: 286, y: 436, w: 56, h: 24 } : { x: 280, y: 400, w: 72, h: 16 }),
-    label: 'Play random visuals (change every 5 seconds)',
+    label: `Play random visuals (change every ${MOBILE ? 20 : 10} seconds)`,
   },
   { id: 'fullscreen', ...(MOBILE ? { x: 352, y: 436, w: 36, h: 24 } : { x: 364, y: 400, w: 24, h: 16 }), label: 'Fullscreen visual' },
 ];

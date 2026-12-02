@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { HEAVY_PRESETS } from '../src/visuals/heavy-presets.ts';
 import { PresetDeck, presetInfo } from '../src/visuals/presets.ts';
 
 const names = (n: number) => Array.from({ length: n }, (_, i) => `p${i}`);
@@ -28,6 +29,14 @@ describe('PresetDeck', () => {
       for (let i = 1; i < seq.length; i++) expect(seq[i]).not.toBe(seq[i - 1]);
     }
   });
+});
+
+it('lists heavy presets by their exact names', async () => {
+  vi.stubGlobal('window', globalThis); // the pack is a browser script
+  type Pack = typeof import('butterchurn-presets').default;
+  const pack = (await import('butterchurn-presets')).default as Pack & { default?: Pack };
+  const names = Object.keys((pack.default ?? pack).getPresets());
+  expect([...HEAVY_PRESETS].filter((n) => !names.includes(n))).toEqual([]);
 });
 
 describe('presetInfo', () => {

@@ -3,7 +3,7 @@
  * in browsers without WebGL2 in Workers.
  */
 import butterchurn, { type AudioSamples, type Visualizer } from 'butterchurn';
-import pack from 'butterchurn-presets';
+import pack, { type Preset } from 'butterchurn-presets';
 
 export interface VisualEngineOptions {
   width: number;
@@ -20,6 +20,14 @@ function unwrap<T>(m: T): T {
   return (m as T & { default?: T }).default ?? m;
 }
 
+/** Flags the parts of a preset whose equations need Butterchurn's big arrays (see butterchurnMemory() in vite.config.ts). */
+function markMegabufs(preset: Preset) {
+  const uses = (part: object, name: RegExp) => name.test(JSON.stringify(part));
+  for (const part of [...preset.waves, ...preset.shapes]) part.usesMegabuf = uses(part, /[^g]megabuf/);
+  preset.usesMegabuf = uses({ ...preset, waves: [], shapes: [] }, /[^g]megabuf/);
+  preset.usesGmegabuf = uses(preset, /gmegabuf/);
+}
+
 export class VisualEngine {
   readonly names: string[];
   private readonly canvas: HTMLCanvasElement | OffscreenCanvas;
@@ -34,6 +42,7 @@ export class VisualEngine {
     this.canvas = canvas;
     this.opts = { ...opts };
     this.names = Object.keys(this.presets);
+    Object.values(this.presets).forEach(markMegabufs);
     this.build();
     this.gl = canvas.getContext('webgl2') as WebGL2RenderingContext; // the context Butterchurn created
     canvas.addEventListener('webglcontextlost', this.onContextLost);
@@ -42,13 +51,25 @@ export class VisualEngine {
 
   loadPreset(name: string, blendSec: number) {
     this.preset = name;
-    this.visualizer?.loadPreset(this.presets[name], blendSec);
+    if (!this.visualizer) return;
+    // Butterchurn replaces the shaders of the preset before the current one, but doesn't free them.
+    const { prevWarpShader, prevCompShader } = this.visualizer.renderer;
+    const replaced = [prevWarpShader.shaderProgram, prevCompShader.shaderProgram];
+    this.visualizer.loadPreset(this.presets[name], blendSec);
+    for (const program of replaced) {
+      for (const shader of this.gl.getAttachedShaders(program) ?? []) this.gl.deleteShader(shader);
+      this.gl.deleteProgram(program);
+    }
   }
 
   resize(width: number, height: number) {
     this.opts.width = this.canvas.width = width;
     this.opts.height = this.canvas.height = height;
-    this.visualizer?.setRendererSize(width, height);
+    if (!this.visualizer) return;
+    const { renderer } = this.visualizer;
+    const texture = renderer.targetTexture;
+    this.visualizer.setRendererSize(width, height);
+    if (renderer.targetTexture !== texture) this.gl.deleteTexture(texture); // replaced, but not freed, by Butterchurn
   }
 
   /** Draws a frame. Resolves once the GPU has finished it, with the time (ms) that took after the CPU's part. */

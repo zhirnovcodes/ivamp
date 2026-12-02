@@ -19,7 +19,7 @@ Vector source: [`design/ivamp-frame.svg`](../design/ivamp-frame.svg) (424 × 742
 | **Running line** | Always-scrolling line at the top of the LCD; clicking it opens its link in a new tab. Holds still while hovered or focused. Text and link come from `public/ticker.txt` (`text - …` / `link - …`). |
 | **Visual screen** | Butterchurn (MilkDrop) presets driven by the player's audio (§6a). **Double-click** opens the visual fullscreen; single clicks do nothing. |
 | **Visual credit** | Label above the visual screen crediting Butterchurn and its author, Jordan Berg. Click opens the author's site (`VISUAL_CREDIT` in `src/visuals/presets.ts`). |
-| **Visual panel** | Thin strip below the screen: preset name / author (opens its source), **NEXT** (next random preset), **PLAY RND** toggle (LED; next preset every 5 s; on by default), **FULLSCREEN**. |
+| **Visual panel** | Thin strip below the screen: preset name / author (opens its source), **NEXT** (next random preset), **PLAY RND** toggle (LED; next preset every 10 s, 20 s on mobile; on by default), **FULLSCREEN**. |
 | **Fullscreen** | The visual canvas moved to a full-viewport view (browser fullscreen where available, fixed overlay otherwise). Close with Esc or double-click; a single click shows a small "double click to exit fullscreen" popup for 3 s. |
 | **Seek slider** | Shows playback position. Click or drag to seek; while dragging the LCD time previews the target, the seek is sent on release. |
 | **Transport** | Prev, Play, Pause, Stop, Next. Active state is highlighted (e.g. Play glows blue while playing). |
@@ -245,10 +245,12 @@ The visual screen and the fullscreen view run **Butterchurn** with the base `but
 - **Host** (`host.ts`): one canvas and one visualizer; the canvas moves between the small screen and the fullscreen view, so the preset keeps running. The render loop stops when the player is off-screen, the tab is hidden or the browser is not the active app (fullscreen included). The backing store is capped at 1920 px on its longest side; on mobile at 640 px and one pixel per CSS pixel, with a 24×18 mesh instead of 48×36 and at most 30 fps (20 on the small screen). The player's own canvas is limited to 20 fps on mobile, and is not drawn while the visual is fullscreen.
 - **Thread** (`backend.ts`): Butterchurn (`visual-engine.ts`) runs in a Worker on an `OffscreenCanvas`, as compiling a preset's shaders and running its equations would freeze the UI; `dom-shim.ts` supplies the DOM pieces it expects. Browsers without WebGL2 in Workers run the same engine on the main thread.
 - **Frame pacing:** at most one frame (two on desktop) is in flight until the GPU finished it (`fenceSync`); on mobile the GPU then also rests for as long as it worked.
+- **Light mode** (mobile): when the visual stays below 70 % of its frame rate for two 3 s windows in a row (`fps-watch.ts`), it continues at 15 fps and at most 480 px on the longest side, without cross-fades and without the heavy presets (`heavy-presets.ts`), until the page is reloaded.
+- **Memory:** Butterchurn never frees replaced shaders and resized textures, so `visual-engine.ts` does. Its 2^20-number arrays are only allocated for the preset parts that use them (`butterchurnMemory()` in `vite.config.ts`).
 - **Loading:** both packages are part of a lazily loaded Worker, fetched after the player is set up. Without WebGL2 the panel shows "Visuals unavailable" and the player works as usual.
 - **Data path:** the worklet node is connected to three analysers (post-volume signal; `audio-sampler.ts`), whose samples go to the visuals with each frame.
 - **Order** (`presets.ts`): a random list of 32 distinct presets; when used up, a new list is drawn that shares nothing with the previous one. A fresh list is drawn on every page load.
-- **NEXT / PLAY RND:** 1.5 s cross-fade to the next preset of the list; PLAY RND does it every 5 s.
+- **NEXT / PLAY RND:** 1.5 s cross-fade to the next preset of the list; PLAY RND does it every 10 s (20 s on mobile).
 - **Label and link:** presets have no metadata except their name ("Author - Title"); the link is the preset's file in the butterchurn-presets repository.
 - **CSP:** preset equations are compiled with `new Function`, so a strict policy needs `'unsafe-eval'`.
 
