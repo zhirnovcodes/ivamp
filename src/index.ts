@@ -120,6 +120,7 @@ export function mount(container: HTMLElement | ShadowRoot, options: IvampOptions
   const redraw = () => {
     view.visualAuto = visuals.autoRandom;
     view.visual = visuals.info;
+    renderer.setCovered(visuals.isFullscreen);
     renderer.invalidate();
     mirror?.update();
   };

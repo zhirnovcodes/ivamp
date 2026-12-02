@@ -242,7 +242,7 @@ A canvas is invisible to screen readers, so the component also renders a visuall
 
 The visual screen and the fullscreen view run **Butterchurn** with the base `butterchurn-presets` pack (100 presets). Source: `src/visuals/`.
 
-- **Host** (`host.ts`): one canvas and one visualizer; the canvas moves between the small screen and the fullscreen view, so the preset keeps running. The render loop stops when the player is off-screen, the tab is hidden or the browser is not the active app (fullscreen included). The backing store is capped at 1920 px on its longest side; on mobile at 640 px and one pixel per CSS pixel, with a 24×18 mesh instead of 48×36.
+- **Host** (`host.ts`): one canvas and one visualizer; the canvas moves between the small screen and the fullscreen view, so the preset keeps running. The render loop stops when the player is off-screen, the tab is hidden or the browser is not the active app (fullscreen included). The backing store is capped at 1920 px on its longest side; on mobile at 640 px and one pixel per CSS pixel (0.7 on the small screen), with a 24×18 mesh instead of 48×36 and at most 30 fps (20 on the small screen). The player's own canvas is limited to 20 fps on mobile, and is not drawn while the visual is fullscreen.
 - **Loading:** both packages are dynamic imports, fetched after the player is set up. Without WebGL2 the panel shows "Visuals unavailable" and the player works as usual.
 - **Data path:** the worklet node is connected to Butterchurn's own analysers (post-volume signal).
 - **Order** (`presets.ts`): a random list of 32 distinct presets; when used up, a new list is drawn that shares nothing with the previous one. A fresh list is drawn on every page load.

@@ -5,6 +5,7 @@
  * Butterchurn and the presets are loaded lazily, so they don't delay the player.
  */
 import type { Visualizer } from 'butterchurn';
+import { FrameLimiter } from '../shared/frame-limiter.ts';
 import { MOBILE } from '../ui/layout.ts';
 import { PresetDeck, VISUAL_CREDIT, presetInfo, type PresetInfo } from './presets.ts';
 
@@ -14,7 +15,9 @@ export const BLEND_SEC = 1.5;
 /** Longest side of the backing store; larger (fullscreen) views are upscaled. */
 export const MAX_RENDER_SIDE = MOBILE ? 640 : 1920;
 /** Most rendered pixels per CSS pixel. Phones have 2-3 device pixels per CSS pixel, too many for their GPUs here. */
-const MAX_PIXEL_RATIO = MOBILE ? 1 : Infinity;
+const MAX_PIXEL_RATIO = MOBILE ? { small: 0.7, fullscreen: 1 } : { small: Infinity, fullscreen: Infinity };
+/** Most frames per second. */
+const MAX_FPS = MOBILE ? { small: 20, fullscreen: 30 } : { small: Infinity, fullscreen: Infinity };
 /** Grid on which the presets' per-vertex equations run, on the CPU. Butterchurn's default is 48x36. */
 const MESH = MOBILE ? { meshWidth: 24, meshHeight: 18 } : {};
 /** How long the "double click to exit fullscreen" hint stays up after a single click. */
@@ -73,6 +76,7 @@ export class VisualHost {
   private preset: string | undefined;
   private status = 'Loading visuals…';
   private raf = 0;
+  private readonly limiters = { small: new FrameLimiter(MAX_FPS.small), fullscreen: new FrameLimiter(MAX_FPS.fullscreen) };
   private auto = false;
   private autoTimer = 0;
   private visible = true;
@@ -291,14 +295,18 @@ export class VisualHost {
     this.raf = 0;
   }
 
-  private frame = () => {
+  private frame = (now: number) => {
     this.raf = requestAnimationFrame(this.frame);
-    this.visualizer?.render();
+    if (this.limiters[this.mode].due(now)) this.visualizer?.render();
   };
+
+  private get mode(): 'small' | 'fullscreen' {
+    return this.fullscreen ? 'fullscreen' : 'small';
+  }
 
   private renderSize(): { width: number; height: number } {
     const r = (this.fullscreen ?? this.opts.slot).getBoundingClientRect();
-    const scale = Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO, MAX_RENDER_SIDE / Math.max(1, r.width, r.height));
+    const scale = Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO[this.mode], MAX_RENDER_SIDE / Math.max(1, r.width, r.height));
     return { width: Math.max(1, Math.round(r.width * scale)), height: Math.max(1, Math.round(r.height * scale)) };
   }
 

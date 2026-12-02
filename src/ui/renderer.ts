@@ -2,6 +2,7 @@
  * Canvas renderer. Each frame: blit the static frame (from the SVG), then draw
  * the dynamic layer from the ViewState. The rAF loop idles when nothing moves.
  */
+import { FrameLimiter } from '../shared/frame-limiter.ts';
 import { renderFrame } from './frame.ts';
 import {
   BUTTONS,
@@ -14,6 +15,7 @@ import {
   HEIGHT,
   LCD,
   LINKS,
+  MOBILE,
   PLAYLIST,
   RANDOM,
   SEEK,
@@ -30,6 +32,8 @@ import { VISUAL_CREDIT, type PresetInfo } from '../visuals/presets.ts';
 import { formatLength, formatTime, maxScroll, sameHit, trackLabel, type HitId, type ViewState } from './view-state.ts';
 
 const MARQUEE_SPEED = 30; // px/s
+/** Most frames per second; a phone's CPU is needed for the visuals. Not applied while a control is held. */
+const MAX_FPS = MOBILE ? 20 : Infinity;
 const MARQUEE_SEP = '   ***   ';
 
 export class Renderer {
@@ -42,6 +46,8 @@ export class Renderer {
   private raf = 0;
   private lastTime = 0;
   private visible = true;
+  private covered = false;
+  private readonly limiter = new FrameLimiter(MAX_FPS);
   private destroyed = false;
 
   private marqueeOffset = 0;
@@ -87,9 +93,14 @@ export class Renderer {
     if (visible) this.invalidate();
   }
 
+  /** No drawing while the fullscreen visual covers the player. */
+  setCovered(covered: boolean) {
+    this.covered = covered;
+  }
+
   /** Request a redraw; the loop keeps running while anything animates. */
   invalidate() {
-    if (this.raf || this.destroyed || !this.visible) return;
+    if (this.raf || this.destroyed || !this.visible || this.covered) return;
     this.lastTime = performance.now();
     this.raf = requestAnimationFrame(this.loop);
   }
@@ -101,6 +112,11 @@ export class Renderer {
 
   private loop = (now: number) => {
     this.raf = 0;
+    if (this.covered) return;
+    if (!this.limiter.due(now) && !this.view.pressed) {
+      this.raf = requestAnimationFrame(this.loop);
+      return;
+    }
     const dt = Math.min(0.1, Math.max(0, (now - this.lastTime) / 1000));
     this.lastTime = now;
     const animating = this.draw(dt);
