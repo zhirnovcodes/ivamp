@@ -20,13 +20,18 @@
       }
       /* ?mobile=true: the player's own transparent margin adds to this */
       .mobile body { padding: 12px 8px; }
+      /* In the portfolio's window: just the player, the window's grey shows through */
+      .embedded body { background: none; }
+      .embedded:not(.mobile) body { padding: 0; }
     </style>
     <script>
       if (new URLSearchParams(location.search).get('mobile') === 'true') document.documentElement.classList.add('mobile');
+      if (window.parent !== window) document.documentElement.classList.add('embedded');
     </script>
   </head>
   <body>
     <ivamp-player manifest="tracks/manifest.json"></ivamp-player>
     <script type="module" src="/src/index.ts"></script>
+    <script type="module" src="/src/embed.ts"></script>
   </body>
 </html>

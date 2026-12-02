@@ -1,7 +1,7 @@
 # Ivamp — Features & Technical Implementation
 
 Ivamp is a canvas-rendered music player styled after classic late-90s/2000s desktop players (Winamp/AIMP look: brushed metal chrome, blue LCD, glossy round buttons).
-It is built as a standalone repository and embedded into the portfolio site on release. The title bar reads **V91**; "Ivamp" remains the project/package name. Hosting: **Cloudflare Pages (free plan)**.
+It is built as a standalone repository and shown in a window of the portfolio site, ivancodes.dev (§10). The title bar reads **V91**; "Ivamp" remains the project/package name. Hosting: **Cloudflare (free plan)**.
 
 ![UI frame](../design/ivamp-frame.png)
 
@@ -313,11 +313,11 @@ Browsers start `AudioContext` suspended. The context, worklet module and Worker 
 
 ---
 
-## 8. Hosting — Cloudflare Pages (free)
+## 8. Hosting — Cloudflare Workers static assets (free)
 
-Relevant free-plan limits: 25 MiB per static asset, 20 000 files per deployment, 500 builds/month, static asset bandwidth not metered. All comfortably fit.
+Relevant free-plan limit: 25 MiB per static asset.
 
-**Build settings:** framework preset *None*, build command `npm run build`, output directory `dist`, `NODE_VERSION` env var set to the project's Node version.
+**Deploy:** a `vX.Y.Z` tag on `main` runs `.github/workflows/release.yml`: test, build, `scripts/stage-deploy.mjs` (puts `dist/` under `deploy/plugins/ivamp/` and prefixes the paths in `_headers`), `wrangler deploy` (`wrangler.jsonc`).
 
 **`public/_headers`:**
 
@@ -387,23 +387,9 @@ ivamp/
 
 ## 10. Embedding in the portfolio
 
-The player is consumed **as a dependency and built into the portfolio** (Git dependency or npm package), not loaded from a separate Ivamp deployment. Reason: `new Worker()` requires a same-origin script, and `audioWorklet.addModule()` cross-origin needs CORS — bundling keeps everything same-origin. Tracks may live on another origin (Ivamp's own Pages project or R2) as long as that origin sends `Access-Control-Allow-Origin` for the portfolio.
+Ivamp is a **plugin of ivancodes.dev**: its own build, served from `https://ivancodes.dev/plugins/ivamp/` and shown in an iframe. The contract is `docs/plugins.md` in the portfolio repository. `src/embed.ts` sends the player's size to the site; `index.html` drops its margin and background inside the window.
 
-```ts
-import { mount } from 'ivamp';
-const player = mount(document.querySelector('#player')!, {
-  manifestUrl: '/ivamp/tracks/manifest.json',
-});
-player.destroy(); // terminates the Worker, closes the AudioContext, stops rAF, removes listeners
-```
-
-or
-
-```html
-<ivamp-player manifest="/ivamp/tracks/manifest.json"></ivamp-player>
-```
-
-Options: `manifestUrl`, `baseUrl` for track files, `initialVolume`, `autoAdvance`. Ivamp's own Pages deployment serves the standalone demo.
+Other pages can still mount the player themselves with `mount()` or `<ivamp-player>` (see the README). Options: `manifestUrl`, `baseUrl` for track files, `initialVolume`, `autoAdvance`.
 
 ## 11. Milestones
 

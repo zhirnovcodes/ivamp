@@ -1,0 +1,10 @@
+// Released as a plugin of the portfolio: https://ivancodes.dev/plugins/ivamp/
+// Static assets only. This repo owns only /plugins/ivamp/; the rest of the domain belongs to other repos.
+{
+  "name": "plugin-ivamp",
+  "compatibility_date": "2026-11-01",
+  "assets": { "directory": "./deploy" },
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "ivancodes.dev/plugins/ivamp/*", "zone_name": "ivancodes.dev" }]
+}

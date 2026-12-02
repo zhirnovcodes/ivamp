@@ -73,9 +73,18 @@ author, and clicking it opens the preset's file in the butterchurn-presets repos
 Butterchurn compiles preset equations with `new Function`, so a page with a
 Content-Security-Policy must allow `'unsafe-eval'` in `script-src`.
 
-## Cloudflare Pages
+## Release
 
-Framework preset *None*, build command `npm run build`, output directory `dist`.
+Ivamp is a plugin of ivancodes.dev, served from `https://ivancodes.dev/plugins/ivamp/`. The
+contract and the release rules are in `docs/plugins.md` of the portfolio repository.
+Only a `vX.Y.Z` tag on `main` releases; pushing `main` alone changes nothing on the site:
+
+```
+npm version patch        # or minor / major
+git push --follow-tags
+```
+
+The workflow needs the repo secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
 Cache headers are in `public/_headers`.
 
 ## Embedding
