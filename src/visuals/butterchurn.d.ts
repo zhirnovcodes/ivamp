@@ -11,7 +11,7 @@ declare module 'butterchurn' {
     createVisualizer(
       ctx: AudioContext,
       canvas: HTMLCanvasElement,
-      opts: { width: number; height: number; pixelRatio?: number; textureRatio?: number },
+      opts: { width: number; height: number; pixelRatio?: number; textureRatio?: number; meshWidth?: number; meshHeight?: number },
     ): Visualizer;
   };
   export default butterchurn;

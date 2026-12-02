@@ -12,7 +12,11 @@ export const AUTO_SWITCH_MS = 5000;
 /** Cross-fade between presets, seconds. */
 export const BLEND_SEC = 1.5;
 /** Longest side of the backing store; larger (fullscreen) views are upscaled. */
-export const MAX_RENDER_SIDE = 1920;
+export const MAX_RENDER_SIDE = MOBILE ? 640 : 1920;
+/** Most rendered pixels per CSS pixel. Phones have 2-3 device pixels per CSS pixel, too many for their GPUs here. */
+const MAX_PIXEL_RATIO = MOBILE ? 1 : Infinity;
+/** Grid on which the presets' per-vertex equations run, on the CPU. Butterchurn's default is 48x36. */
+const MESH = MOBILE ? { meshWidth: 24, meshHeight: 18 } : {};
 /** How long the "double click to exit fullscreen" hint stays up after a single click. */
 export const EXIT_HINT_MS = 3000;
 
@@ -72,6 +76,7 @@ export class VisualHost {
   private auto = false;
   private autoTimer = 0;
   private visible = true;
+  private active = true;
   private destroyed = false;
 
   private fullscreen: HTMLElement | null = null;
@@ -101,7 +106,7 @@ export class VisualHost {
       this.deck = new PresetDeck(Object.keys(this.presets));
       this.create = () => {
         const { width, height } = this.renderSize();
-        return unwrap(butterchurn).createVisualizer(tap.ctx, this.canvas, { width, height, pixelRatio: 1 });
+        return unwrap(butterchurn).createVisualizer(tap.ctx, this.canvas, { width, height, pixelRatio: 1, ...MESH });
       };
       this.build();
       this.next();
@@ -131,6 +136,13 @@ export class VisualHost {
   /** Stop rendering while the player is off-screen / the tab is hidden (fullscreen keeps running). */
   setVisible(visible: boolean) {
     this.visible = visible;
+    this.start();
+  }
+
+  /** Stop rendering, fullscreen included, while the user is in another app. */
+  setActive(active: boolean) {
+    if (active === this.active) return;
+    this.active = active;
     this.start();
   }
 
@@ -269,7 +281,8 @@ export class VisualHost {
 
   /** Runs the render loop if there is something to show and someone to see it, else stops it. */
   private start() {
-    if (!this.visualizer || this.preset === undefined || (!this.visible && !this.fullscreen)) this.halt();
+    const watched = this.active && (this.visible || this.fullscreen !== null);
+    if (!this.visualizer || this.preset === undefined || !watched) this.halt();
     else if (!this.raf) this.raf = requestAnimationFrame(this.frame);
   }
 
@@ -285,7 +298,7 @@ export class VisualHost {
 
   private renderSize(): { width: number; height: number } {
     const r = (this.fullscreen ?? this.opts.slot).getBoundingClientRect();
-    const scale = Math.min(window.devicePixelRatio || 1, MAX_RENDER_SIDE / Math.max(1, r.width, r.height));
+    const scale = Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO, MAX_RENDER_SIDE / Math.max(1, r.width, r.height));
     return { width: Math.max(1, Math.round(r.width * scale)), height: Math.max(1, Math.round(r.height * scale)) };
   }
 

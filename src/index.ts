@@ -18,8 +18,26 @@ import { VisualHost } from './visuals/host.ts';
 
 const pct = (v: number, of: number) => `${((v / of) * 100).toFixed(4)}%`;
 const S = VISUAL_SCREEN;
-/** Mobile: as wide as the screen allows, narrower (down to 320px) if that makes the whole player fit its height. */
-const MOBILE_WIDTH = `min(100vw - 16px, 560px, max(320px, (100svh - 24px) * ${WIDTH / HEIGHT}))`;
+/**
+ * Mobile: 20px less than the screen allows, narrower (down to 300px) if needed to fit its height.
+ * 786 is the height the player had before its playlist was shortened: the space saved is left free, not used to widen it.
+ */
+const MOBILE_WIDTH = `calc(min(100vw - 16px, 560px, max(320px, (100svh - 24px) * ${WIDTH / 786})) - 20px)`;
+/** How often to check whether the browser is the active app. */
+const ACTIVE_CHECK_MS = 300;
+
+/**
+ * Whether the browser window has the focus. Inside the portfolio's window the whole page is asked, as the
+ * plugin's own document loses focus when the user clicks next to it. Polled rather than listened to: the
+ * plugin can be removed at any moment and must leave nothing on the parent page.
+ */
+function browserActive(): boolean {
+  try {
+    return window.top!.document.hasFocus();
+  } catch {
+    return true; // embedded by another origin: can't tell
+  }
+}
 
 export interface IvampOptions {
   /** URL of tracks/manifest.json. */
@@ -140,6 +158,7 @@ export function mount(container: HTMLElement | ShadowRoot, options: IvampOptions
     updateVisible();
   });
   io.observe(canvas);
+  const activeTimer = window.setInterval(() => visuals.setActive(browserActive()), ACTIVE_CHECK_MS);
   document.addEventListener('visibilitychange', updateVisible);
 
   const detachInput = attachInput(canvas, root, controller, visuals, redraw);
@@ -170,6 +189,7 @@ export function mount(container: HTMLElement | ShadowRoot, options: IvampOptions
       detachInput();
       ro.disconnect();
       io.disconnect();
+      clearInterval(activeTimer);
       dprQuery?.removeEventListener('change', onDpr);
       document.removeEventListener('visibilitychange', updateVisible);
       renderer.destroy();

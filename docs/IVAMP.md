@@ -15,7 +15,7 @@ Vector source: [`design/ivamp-frame.svg`](../design/ivamp-frame.svg) (424 × 742
 
 | Area | Behaviour |
 |---|---|
-| **LCD display** | Play-state icon (▶ / ❚❚ / ■), elapsed time `mm:ss`, total duration, scrolling track name (marquee when it doesn't fit). |
+| **LCD display** | Play-state icon (▶ / ❚❚ / ■), elapsed time `mm:ss`, total duration, scrolling track name (marquee when it doesn't fit). `LOADING` at the right of the time while the current track is loading. |
 | **Running line** | Always-scrolling line at the top of the LCD; clicking it opens its link in a new tab. Holds still while hovered or focused. Text and link come from `public/ticker.txt` (`text - …` / `link - …`). |
 | **Visual screen** | Butterchurn (MilkDrop) presets driven by the player's audio (§6a). **Double-click** opens the visual fullscreen; single clicks do nothing. |
 | **Visual credit** | Label above the visual screen crediting Butterchurn and its author, Jordan Berg. Click opens the author's site (`VISUAL_CREDIT` in `src/visuals/presets.ts`). |
@@ -201,7 +201,7 @@ Hit-testing is a flat list of rects/circles checked in reverse draw order; point
 
 ### Mobile layout (`?mobile=true`)
 
-Same player, logical size **424 × 786**. Differences from the map above:
+Same player, logical size **424 × 756**. Differences from the map above:
 
 | Element | Mobile geometry |
 |---|---|
@@ -209,10 +209,11 @@ Same player, logical size **424 × 786**. Differences from the map above:
 | Visual credit | label `34, 234, 356×28` |
 | Visual screen | `36, 274, 352×148` |
 | Visual controls | label `34, 434, 198×28`, its text is a running line; to its right, y = 436, h = 24 (touch area 8 px taller on each side; x / width): NEXT, shown as `>>`, `242/40`, PLAY RND, shown as `RNG`, `286/56` (LED at 298, 448), FULLSCREEN `352/36` |
-| Playlist, footer, links | moved down 44 px |
+| Playlist | moved down 44 px, 30 px shorter |
+| Footer, links | moved down 14 px |
 
 - **SVG:** `data-m-ATTR="value"` on an element replaces `ATTR` in the mobile layout (`frame.ts`).
-- **Size:** as wide as the screen allows (max 560 px), narrower if needed to fit its height, but not below 320 px; then the page scrolls.
+- **Size:** 20 px narrower than the screen allows (max 540 px), narrower still if needed to fit its height, but not below 300 px; then the page scrolls.
 
 ### Input
 
@@ -241,7 +242,7 @@ A canvas is invisible to screen readers, so the component also renders a visuall
 
 The visual screen and the fullscreen view run **Butterchurn** with the base `butterchurn-presets` pack (100 presets). Source: `src/visuals/`.
 
-- **Host** (`host.ts`): one canvas and one visualizer; the canvas moves between the small screen and the fullscreen view, so the preset keeps running. The render loop stops when the player is off-screen or the tab is hidden. The backing store is capped at 1920 px on its longest side.
+- **Host** (`host.ts`): one canvas and one visualizer; the canvas moves between the small screen and the fullscreen view, so the preset keeps running. The render loop stops when the player is off-screen, the tab is hidden or the browser is not the active app (fullscreen included). The backing store is capped at 1920 px on its longest side; on mobile at 640 px and one pixel per CSS pixel, with a 24×18 mesh instead of 48×36.
 - **Loading:** both packages are dynamic imports, fetched after the player is set up. Without WebGL2 the panel shows "Visuals unavailable" and the player works as usual.
 - **Data path:** the worklet node is connected to Butterchurn's own analysers (post-volume signal).
 - **Order** (`presets.ts`): a random list of 32 distinct presets; when used up, a new list is drawn that shares nothing with the previous one. A fresh list is drawn on every page load.

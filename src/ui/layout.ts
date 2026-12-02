@@ -16,9 +16,12 @@ export const MOBILE = typeof location !== 'undefined' && isMobileUrl(location.se
 /** How far things below the running line / below the visual controls move down. */
 const DY_LCD = MOBILE ? 26 : 0;
 const DY_LIST = MOBILE ? 44 : 0;
+/** The mobile playlist is this much shorter; the footer and the links move up with its bottom edge. */
+const LIST_CUT = MOBILE ? 30 : 0;
+const DY_FOOT = DY_LIST - LIST_CUT;
 
 export const WIDTH = 424;
-export const HEIGHT = 742 + DY_LIST;
+export const HEIGHT = 742 + DY_FOOT;
 
 export interface Rect {
   x: number;
@@ -31,6 +34,8 @@ export const LCD = {
   stateIcon: { x: 36, y: 65 + DY_LCD },
   time: { x: 58, y: 83 + DY_LCD },
   duration: { x: 148, y: 83 + DY_LCD },
+  /** Right end of the LOADING label. */
+  loading: { x: 390, y: 83 + DY_LCD },
   marqueeClip: { x: 28, y: 90 + DY_LCD, w: 368, h: 22 },
   marqueeX: 34,
   marqueeY: 107 + DY_LCD,
@@ -99,23 +104,23 @@ export const VIS_INFO = MOBILE ? { x: 42, y: 452.5, w: 182, fontSize: 13, scroll
 export const VIS_CREDIT = MOBILE ? { x: 42, y: 252.5, w: 340, fontSize: 13 } : { x: 40, y: 220.5, w: 344, fontSize: 8.5 };
 
 export const PLAYLIST = {
-  clip: { x: 26, y: 466 + DY_LIST, w: 358, h: 166 },
+  clip: { x: 26, y: 466 + DY_LIST, w: 358, h: 166 - LIST_CUT },
   firstRowY: 468 + DY_LIST,
   rowHeight: 18,
-  viewHeight: 162,
+  viewHeight: 162 - LIST_CUT,
   textX: 32,
   durationX: 378,
-  scrollTrack: { x: 387, y: 468 + DY_LIST, w: 9, h: 162 },
-  scrollHit: { x: 385, y: 466 + DY_LIST, w: 13, h: 166 },
-  scrollInner: { x: 388, y: 469 + DY_LIST, w: 7, h: 160 },
+  scrollTrack: { x: 387, y: 468 + DY_LIST, w: 9, h: 162 - LIST_CUT },
+  scrollHit: { x: 385, y: 466 + DY_LIST, w: 13, h: 166 - LIST_CUT },
+  scrollInner: { x: 388, y: 469 + DY_LIST, w: 7, h: 160 - LIST_CUT },
 };
 
 /** Random-order toggle, left of the footer. `hit` is taller than the button so it is easy to tap on phones. */
 export const RANDOM = {
-  hit: { x: 20, y: 636 + DY_LIST, w: 51, h: 34 },
-  face: { x: 26, y: 644 + DY_LIST, w: 40, h: 18, radius: 5 },
+  hit: { x: 20, y: 636 + DY_FOOT, w: 51, h: 34 },
+  face: { x: 26, y: 644 + DY_FOOT, w: 40, h: 18, radius: 5 },
   /** The icon paths are in desktop coordinates; move them down by this. */
-  iconDy: DY_LIST,
+  iconDy: DY_FOOT,
   lines: 'M36 649.5 h4 L49 656.5 h4 M36 656.5 h4 L49 649.5 h4',
   arrows: 'M52.5 646.7 L57 649.5 L52.5 652.3 Z M52.5 653.7 L57 656.5 L52.5 659.3 Z',
 };
@@ -123,20 +128,20 @@ export const RANDOM = {
 export const FOOTER = {
   countX: 84,
   totalX: 390,
-  y: 657.5 + DY_LIST,
+  y: 657.5 + DY_FOOT,
 };
 
 export type LinkId = 'bandcamp' | 'soundcloud' | 'spotify' | 'applemusic' | 'itunes' | 'youtubemusic' | 'youtube';
 
 /** Links below the playlist: icon buttons (drawn in the SVG) that open the artist's pages in a new tab. */
 export const LINKS: Array<Rect & { id: LinkId; radius: number; label: string; url: string }> = [
-  { id: 'bandcamp', x: 28, y: 680 + DY_LIST, w: 38, h: 30, radius: 8, label: 'Bandcamp', url: 'https://iamv91.bandcamp.com/track/777exorcism' },
-  { id: 'soundcloud', x: 72, y: 680 + DY_LIST, w: 38, h: 30, radius: 8, label: 'SoundCloud', url: 'https://soundcloud.com/epvwzpdyv3pt' },
-  { id: 'spotify', x: 116, y: 680 + DY_LIST, w: 38, h: 30, radius: 8, label: 'Spotify', url: 'https://spotify.app.link/ELl4iBNpNXb?_p=c11029c39e057af1e51990fcefb4' },
-  { id: 'applemusic', x: 160, y: 680 + DY_LIST, w: 38, h: 30, radius: 8, label: 'Apple Music', url: 'https://music.apple.com/us/album/777exorcism-single/1844213442' },
-  { id: 'itunes', x: 204, y: 680 + DY_LIST, w: 38, h: 30, radius: 8, label: 'iTunes', url: 'https://music.apple.com/us/album/777exorcism-single/1844213442?ls=1&app=itunes' },
-  { id: 'youtubemusic', x: 248, y: 680 + DY_LIST, w: 38, h: 30, radius: 8, label: 'YouTube Music', url: 'https://www.youtube.com/watch?v=1T66QohX6Wo&list=RD1T66QohX6Wo&start_radio=1' },
-  { id: 'youtube', x: 302, y: 676 + DY_LIST, w: 94, h: 38, radius: 11, label: 'YouTube', url: 'https://www.youtube.com/@iamv91' },
+  { id: 'bandcamp', x: 28, y: 680 + DY_FOOT, w: 38, h: 30, radius: 8, label: 'Bandcamp', url: 'https://iamv91.bandcamp.com/track/777exorcism' },
+  { id: 'soundcloud', x: 72, y: 680 + DY_FOOT, w: 38, h: 30, radius: 8, label: 'SoundCloud', url: 'https://soundcloud.com/epvwzpdyv3pt' },
+  { id: 'spotify', x: 116, y: 680 + DY_FOOT, w: 38, h: 30, radius: 8, label: 'Spotify', url: 'https://spotify.app.link/ELl4iBNpNXb?_p=c11029c39e057af1e51990fcefb4' },
+  { id: 'applemusic', x: 160, y: 680 + DY_FOOT, w: 38, h: 30, radius: 8, label: 'Apple Music', url: 'https://music.apple.com/us/album/777exorcism-single/1844213442' },
+  { id: 'itunes', x: 204, y: 680 + DY_FOOT, w: 38, h: 30, radius: 8, label: 'iTunes', url: 'https://music.apple.com/us/album/777exorcism-single/1844213442?ls=1&app=itunes' },
+  { id: 'youtubemusic', x: 248, y: 680 + DY_FOOT, w: 38, h: 30, radius: 8, label: 'YouTube Music', url: 'https://www.youtube.com/watch?v=1T66QohX6Wo&list=RD1T66QohX6Wo&start_radio=1' },
+  { id: 'youtube', x: 302, y: 676 + DY_FOOT, w: 94, h: 38, radius: 11, label: 'YouTube', url: 'https://www.youtube.com/@iamv91' },
 ];
 
 export const FONT_UI = 'Tahoma, Verdana, "Segoe UI", sans-serif';

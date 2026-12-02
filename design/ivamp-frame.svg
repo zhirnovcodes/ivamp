@@ -11,10 +11,10 @@
     data-layer="static"   → chrome/frame, can be pre-rendered once to an offscreen canvas
     data-layer="dynamic"  → redrawn every frame from audio-thread state (time, bands, position…)
     data-layer="visual"   → drawn by the active visual (the spectrum screen); stripped from the static layer
-    data-m-ATTR="…"       → value of ATTR in the mobile layout (?mobile=true, 424 x 786); applied by src/ui/frame.ts
+    data-m-ATTR="…"       → value of ATTR in the mobile layout (?mobile=true, 424 x 756); applied by src/ui/frame.ts
     data-hit="…"          → interactive hit region (see docs/IVAMP.md § Layout map)
 -->
-<svg xmlns="http://www.w3.org/2000/svg" width="424" height="742" viewBox="0 0 424 742" data-m-viewBox="0 0 424 786">
+<svg xmlns="http://www.w3.org/2000/svg" width="424" height="742" viewBox="0 0 424 742" data-m-viewBox="0 0 424 756">
   <defs>
     <!-- Brushed metal body -->
     <linearGradient id="metal" x1="0" y1="0" x2="0" y2="1">
@@ -454,10 +454,10 @@
   <!-- Moved down 4px (28 for the credit, less 24); layout.ts has the final coordinates. -->
   <g id="playlist-panel" transform="translate(0 4)" data-m-transform="translate(0 48)">
     <g id="playlist-body" data-layer="static">
-      <rect x="12.5" y="426.5" width="399" height="297" rx="12" fill="url(#panelRim)" stroke="#3f4a56" filter="url(#panelShadow)"/>
-      <rect x="13.6" y="427.6" width="396.8" height="294.8" rx="11" fill="none" stroke="url(#rimLight)" stroke-width="1.2"/>
-      <rect x="16.5" y="430.5" width="391" height="289" rx="8.5" fill="url(#metal)" stroke="#75808c"/>
-      <rect x="17.5" y="431.5" width="389" height="287" rx="7.5" fill="none" stroke="#ffffff" stroke-opacity="0.75"/>
+      <rect x="12.5" y="426.5" width="399" height="297" data-m-height="267" rx="12" fill="url(#panelRim)" stroke="#3f4a56" filter="url(#panelShadow)"/>
+      <rect x="13.6" y="427.6" width="396.8" height="294.8" data-m-height="264.8" rx="11" fill="none" stroke="url(#rimLight)" stroke-width="1.2"/>
+      <rect x="16.5" y="430.5" width="391" height="289" data-m-height="259" rx="8.5" fill="url(#metal)" stroke="#75808c"/>
+      <rect x="17.5" y="431.5" width="389" height="287" data-m-height="257" rx="7.5" fill="none" stroke="#ffffff" stroke-opacity="0.75"/>
     </g>
     <g id="playlist-title" data-layer="static">
       <g filter="url(#raised)"><use href="#cap" y="426"/></g>
@@ -469,10 +469,10 @@
   <!-- ============ PLAYLIST ============ -->
   <g id="playlist">
     <g data-layer="static">
-      <rect x="24" y="460" width="376" height="170" rx="7" fill="url(#bezel)" filter="url(#cavity)"/>
-      <rect x="26" y="462" width="372" height="166" rx="5" fill="url(#list)" filter="url(#cavity)"/>
+      <rect x="24" y="460" width="376" height="170" data-m-height="140" rx="7" fill="url(#bezel)" filter="url(#cavity)"/>
+      <rect x="26" y="462" width="372" height="166" data-m-height="136" rx="5" fill="url(#list)" filter="url(#cavity)"/>
       <!-- scrollbar -->
-      <rect x="387" y="464" width="9" height="162" rx="4" fill="#0a1830" stroke="#2b4a78"/>
+      <rect x="387" y="464" width="9" height="162" data-m-height="132" rx="4" fill="#0a1830" stroke="#2b4a78"/>
     </g>
     <g data-layer="dynamic" transform="translate(12 84)">
       <rect id="scroll-thumb" x="376" y="407.7" width="7" height="120" rx="3.5" fill="url(#thumb)" opacity="0.85"/>
@@ -500,7 +500,7 @@
   </g>
 
   <!-- ============ FOOTER ============ -->
-  <g id="footer">
+  <g id="footer" data-m-transform="translate(0 -30)">
     <g data-layer="static">
       <rect x="74" y="638" width="326" height="22" rx="6" fill="#c3cbd3" filter="url(#cavity)"/>
       <!-- random play order (toggle); as tall as the panel next to it -->
@@ -520,7 +520,7 @@
 
   <!-- ============ LINKS (bottom of the playlist panel; moved down 28px, layout.ts has the final coordinates) ============ -->
   <!-- Brand glyphs from Simple Icons (CC0), 24x24 viewBox. Buttons open in a new tab. -->
-  <g id="links-panel" transform="translate(0 28)" data-m-transform="translate(0 72)">
+  <g id="links-panel" transform="translate(0 28)" data-m-transform="translate(0 42)">
     <g id="links" data-layer="static">
       <g fill="#929daa" filter="url(#cavity)">
         <rect x="24" y="648" width="266" height="38" rx="11"/>

@@ -175,6 +175,14 @@ export class Renderer {
     ctx.fillStyle = '#6f9fd6';
     ctx.fillText(`/ ${formatTime(total)}`, Math.max(LCD.duration.x, LCD.time.x + timeW + 8), LCD.duration.y);
 
+    if (v.loading) {
+      ctx.font = `bold 12px ${FONT_UI}`;
+      ctx.fillStyle = '#8fc4ff';
+      ctx.textAlign = 'right';
+      ctx.fillText('LOADING', LCD.loading.x, LCD.loading.y);
+      ctx.textAlign = 'left';
+    }
+
     // Marquee
     const text = track
       ? `${v.current + 1}. ${trackLabel(track)}  ::  ${formatLength(total)}${v.loading ? '  ::  LOADING…' : ''}`
