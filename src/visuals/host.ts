@@ -17,7 +17,7 @@ export const BLEND_SEC = 1.5;
 /** Longest side of the backing store; larger (fullscreen) views are upscaled. */
 export const MAX_RENDER_SIDE = MOBILE ? 640 : 1920;
 /** Most rendered pixels per CSS pixel. Phones have 2-3 device pixels per CSS pixel, too many for their GPUs here. */
-const MAX_PIXEL_RATIO = MOBILE ? { small: 0.7, fullscreen: 1 } : { small: Infinity, fullscreen: Infinity };
+const MAX_PIXEL_RATIO = MOBILE ? 1 : Infinity;
 /** Most frames per second. */
 const MAX_FPS = MOBILE ? { small: 20, fullscreen: 30 } : { small: Infinity, fullscreen: Infinity };
 /**
@@ -305,7 +305,7 @@ export class VisualHost {
 
   private renderSize(): { width: number; height: number } {
     const r = (this.fullscreen ?? this.opts.slot).getBoundingClientRect();
-    const scale = Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO[this.mode], MAX_RENDER_SIDE / Math.max(1, r.width, r.height));
+    const scale = Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO, MAX_RENDER_SIDE / Math.max(1, r.width, r.height));
     return { width: Math.max(1, Math.round(r.width * scale)), height: Math.max(1, Math.round(r.height * scale)) };
   }
 
