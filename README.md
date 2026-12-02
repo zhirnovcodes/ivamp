@@ -45,6 +45,12 @@ link - https://example.com
 Clicking the line opens the link in a new tab. Without a `link` it is plain text; without
 `text` the line is empty. Another file can be set with `tickerUrl` / the `ticker` attribute.
 
+## Mobile version
+
+Add `?mobile=true` to the page's URL. The player then fits the screen, with a taller running
+line and bigger visual controls. The geometry is in [src/ui/layout.ts](src/ui/layout.ts)
+(`MOBILE`); the frame's matching values are the `data-m-*` attributes in the SVG.
+
 ## Visuals
 
 The visual screen runs [Butterchurn](https://github.com/jberg/butterchurn) (MilkDrop in

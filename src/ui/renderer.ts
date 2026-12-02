@@ -6,6 +6,7 @@ import { renderFrame } from './frame.ts';
 import {
   BUTTONS,
   BUTTON_FACE_RADIUS,
+  BUTTON_ICON_DY,
   BUTTON_RADIUS,
   FONT_LCD,
   FONT_UI,
@@ -18,8 +19,6 @@ import {
   TICKER,
   VIS_AUTO_LED,
   VIS_BUTTONS,
-  VIS_BUTTON_H,
-  VIS_BUTTON_Y,
   VIS_INFO,
   VOLUME,
   WIDTH,
@@ -52,7 +51,11 @@ export class Renderer {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d')!;
     this.view = view;
-    for (const b of BUTTONS) this.icons.set(b.id, new Path2D(b.icon));
+    for (const b of BUTTONS) {
+      const icon = new Path2D();
+      icon.addPath(new Path2D(b.icon), { f: BUTTON_ICON_DY });
+      this.icons.set(b.id, icon);
+    }
   }
 
   /** Called on resize / DPR change with the canvas' CSS width. */
@@ -204,13 +207,13 @@ export class Renderer {
     ctx.beginPath();
     ctx.rect(TICKER.x, TICKER.y, TICKER.w, TICKER.h);
     ctx.clip();
-    ctx.font = `10px ${FONT_UI}`;
+    ctx.font = `${TICKER.fontSize}px ${FONT_UI}`;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
     ctx.fillStyle = active ? '#e6f4ff' : '#8fc4ff';
     const textW = ctx.measureText(text).width;
     const loopW = textW + ctx.measureText(MARQUEE_SEP).width;
-    if (!active) this.tickerOffset = (this.tickerOffset + dt * MARQUEE_SPEED) % loopW;
+    if (!active) this.tickerOffset = (this.tickerOffset + dt * TICKER.speed) % loopW;
     for (let x = LCD.marqueeX - this.tickerOffset; x < TICKER.x + TICKER.w; x += loopW) {
       ctx.fillText(text + MARQUEE_SEP, x, TICKER.textY);
       if (active) ctx.fillRect(x, TICKER.textY + 1.5, textW, 0.6);
@@ -344,12 +347,12 @@ export class Renderer {
       if (b.id === 'info') {
         infoActive = true;
         ctx.fillStyle = pressed ? 'rgba(0, 0, 0, 0.25)' : 'rgba(120, 180, 255, 0.12)';
-        roundRect(ctx, b.x + 0.5, VIS_BUTTON_Y + 0.5, b.w - 1, VIS_BUTTON_H - 1, 3);
+        roundRect(ctx, b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1, 3);
         ctx.fill();
         continue;
       }
       ctx.fillStyle = pressed ? 'rgba(20, 40, 70, 0.22)' : 'rgba(255, 255, 255, 0.18)';
-      roundRect(ctx, b.x, VIS_BUTTON_Y, b.w, VIS_BUTTON_H, VIS_BUTTON_H / 2);
+      roundRect(ctx, b.x, b.y, b.w, b.h, b.h / 2);
       ctx.fill();
     }
     this.drawVisInfo(infoActive);
@@ -360,15 +363,16 @@ export class Renderer {
     const ctx = this.ctx;
     const { name, author, link } = this.view.visual;
     if (!name) return;
-    const { x, y, w } = VIS_INFO;
+    const { x, y, w, fontSize } = VIS_INFO;
+    const label = VIS_BUTTONS.find((b) => b.id === 'info')!;
     ctx.save();
     ctx.beginPath();
-    ctx.rect(x - 1, VIS_BUTTON_Y, w + 2, VIS_BUTTON_H);
+    ctx.rect(x - 1, label.y, w + 2, label.h);
     ctx.clip();
     ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
 
-    ctx.font = `bold 8.5px ${FONT_UI}`;
+    ctx.font = `bold ${fontSize}px ${FONT_UI}`;
     const shownName = this.fit(name, w, true);
     const nameW = ctx.measureText(shownName).width;
     ctx.fillStyle = active ? '#c9ecff' : '#8fc4ff';
@@ -376,7 +380,7 @@ export class Renderer {
     let end = x + nameW;
 
     if (author && shownName === name) {
-      ctx.font = `8.5px ${FONT_UI}`;
+      ctx.font = `${fontSize}px ${FONT_UI}`;
       const room = w - nameW;
       const shownAuthor = this.fit(` · ${author}`, room, false);
       if (shownAuthor.length > 3) {
@@ -525,7 +529,7 @@ export class Renderer {
       ctx.rect(VOLUME.hit.x + 2, VOLUME.hit.y + 2, VOLUME.hit.w - 4, VOLUME.hit.h - 4);
     } else if (f.kind === 'vis') {
       const b = VIS_BUTTONS.find((b) => b.id === f.id)!;
-      roundRect(ctx, b.x - 2, VIS_BUTTON_Y - 2, b.w + 4, VIS_BUTTON_H + 4, b.id === 'info' ? 5 : VIS_BUTTON_H / 2 + 2);
+      roundRect(ctx, b.x - 2, b.y - 2, b.w + 4, b.h + 4, b.id === 'info' ? 5 : b.h / 2 + 2);
     } else if (f.kind === 'link') {
       const l = LINKS.find((l) => l.id === f.id)!;
       roundRect(ctx, l.x - 2, l.y - 2, l.w + 4, l.h + 4, l.radius + 2);

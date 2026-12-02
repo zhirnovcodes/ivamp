@@ -11,13 +11,15 @@ import { Controller } from './controller.ts';
 import { loadManifest, loadTicker } from './engine/loader.ts';
 import { createA11yMirror } from './ui/a11y.ts';
 import { attachInput, scrollIntoView } from './ui/input.ts';
-import { HEIGHT, VISUAL_SCREEN, WIDTH } from './ui/layout.ts';
+import { HEIGHT, MOBILE, VISUAL_SCREEN, WIDTH } from './ui/layout.ts';
 import { Renderer } from './ui/renderer.ts';
 import { createViewState } from './ui/view-state.ts';
 import { VisualHost } from './visuals/host.ts';
 
 const pct = (v: number, of: number) => `${((v / of) * 100).toFixed(4)}%`;
 const S = VISUAL_SCREEN;
+/** Mobile: as wide as the screen allows, narrower (down to 320px) if that makes the whole player fit its height. */
+const MOBILE_WIDTH = `min(100vw - 16px, 560px, max(320px, (100svh - 24px) * ${WIDTH / HEIGHT}))`;
 
 export interface IvampOptions {
   /** URL of tracks/manifest.json. */
@@ -30,7 +32,7 @@ export interface IvampOptions {
   initialVolume?: number;
   /** Play the next track when one ends. */
   autoAdvance?: boolean;
-  /** CSS width of the player in px (height follows the 424×714 ratio). */
+  /** CSS width of the player in px (height follows the 424×714 ratio). Ignored in the mobile layout (?mobile=true). */
   width?: number;
 }
 
@@ -45,14 +47,16 @@ export interface IvampPlayer {
 }
 
 const STYLE = `
-.ivamp { position: relative; display: inline-block; max-width: 100%; line-height: 0; outline: none; user-select: none; -webkit-user-select: none; }
+.ivamp { position: relative; display: inline-block; vertical-align: top; max-width: 100%; line-height: 0; outline: none; user-select: none; -webkit-user-select: none; }
 .ivamp-main { display: block; width: 100%; height: auto; aspect-ratio: ${WIDTH} / ${HEIGHT}; touch-action: pan-y; -webkit-tap-highlight-color: transparent; }
 .ivamp-screen { position: absolute; left: ${pct(S.x, WIDTH)}; top: ${pct(S.y, HEIGHT)}; width: ${pct(S.w, WIDTH)}; height: ${pct(S.h, HEIGHT)};
-  border-radius: ${pct(S.radius, S.w)} / ${pct(S.radius, S.h)}; overflow: hidden; background: #06101f; cursor: zoom-in; }
+  border-radius: ${pct(S.radius, S.w)} / ${pct(S.radius, S.h)}; overflow: hidden; background: #06101f; cursor: zoom-in;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .ivamp-screen::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
   box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.75), inset 0 0 2px rgba(0, 0, 0, 0.6); }
 .ivamp-visual { display: block; width: 100%; height: 100%; }
-.ivamp-fullscreen { position: fixed; inset: 0; z-index: 2147483647; background: #000; line-height: 0; cursor: zoom-out; outline: none; }
+.ivamp-fullscreen { position: fixed; inset: 0; z-index: 2147483647; background: #000; line-height: 0; cursor: zoom-out; outline: none;
+  touch-action: none; -webkit-tap-highlight-color: transparent; }
 .ivamp-fs-hint { position: absolute; left: 50%; top: 24px; transform: translate(-50%, -6px); padding: 8px 14px; border-radius: 6px;
   background: rgba(6, 16, 31, 0.82); border: 1px solid #2b4a78; color: #cfe8ff; font: 13px Tahoma, Verdana, "Segoe UI", sans-serif;
   line-height: 1.2; letter-spacing: 0.5px; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity 0.2s, transform 0.2s; }
@@ -75,7 +79,7 @@ export function mount(container: HTMLElement | ShadowRoot, options: IvampOptions
   style.textContent = STYLE;
   const root = document.createElement('div');
   root.className = 'ivamp';
-  root.style.width = `${opts.width}px`;
+  root.style.width = MOBILE ? MOBILE_WIDTH : `${opts.width}px`;
   root.setAttribute('role', 'region');
   root.setAttribute('aria-label', 'V91 music player');
   const canvas = document.createElement('canvas');
@@ -86,7 +90,7 @@ export function mount(container: HTMLElement | ShadowRoot, options: IvampOptions
   const screen = document.createElement('div');
   screen.className = 'ivamp-screen';
   screen.setAttribute('aria-hidden', 'true');
-  screen.title = 'Double-click for fullscreen';
+  screen.title = `Double-${MOBILE ? 'tap' : 'click'} for fullscreen`;
   root.append(canvas, screen);
   container.append(style, root);
 

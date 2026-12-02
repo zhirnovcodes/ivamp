@@ -3,7 +3,7 @@
  * rasterised once per size/DPR into an offscreen canvas.
  */
 import frameSvg from '../../design/ivamp-frame.svg?raw';
-import { HEIGHT, WIDTH } from './layout.ts';
+import { HEIGHT, MOBILE, WIDTH } from './layout.ts';
 
 let cleanedSvg: string | null = null;
 
@@ -12,6 +12,14 @@ function cleanSvg(): string {
   const doc = new DOMParser().parseFromString(frameSvg, 'image/svg+xml');
   // Dynamic parts are drawn by the renderer; the visual screen's content by the active visual.
   doc.querySelectorAll('[data-layer="dynamic"], [data-layer="visual"]').forEach((el) => el.remove());
+  if (MOBILE) {
+    // data-m-ATTR="value" holds an attribute's value in the mobile layout.
+    for (const el of doc.querySelectorAll('*')) {
+      for (const a of [...el.attributes]) {
+        if (a.name.startsWith('data-m-')) el.setAttribute(a.name.slice('data-m-'.length), a.value);
+      }
+    }
+  }
   doc.documentElement.setAttribute('width', '__W__');
   doc.documentElement.setAttribute('height', '__H__');
   cleanedSvg = new XMLSerializer().serializeToString(doc);

@@ -193,6 +193,20 @@ Depth comes from three SVG filters, rasterised once with the static layer: `pane
 
 Hit-testing is a flat list of rects/circles checked in reverse draw order; pointer events use `setPointerCapture` so slider drags keep working outside the canvas.
 
+### Mobile layout (`?mobile=true`)
+
+Same player, logical size **424 × 804**. Differences from the map above:
+
+| Element | Mobile geometry |
+|---|---|
+| Running line | `28, 45, 368×40`, 18 px text; the rest of the player panel moves down 26 px |
+| Visual screen | `36, 236, 352×148` |
+| Visual controls | label `34, 396, 356×28`; below it, y = 434, h = 44 (x / width): NEXT `36/108`, PLAY RND `148/140` (LED at 170, 456), FULLSCREEN `300/88` |
+| Playlist, footer, links | moved down 90 px |
+
+- **SVG:** `data-m-ATTR="value"` on an element replaces `ATTR` in the mobile layout (`frame.ts`).
+- **Size:** as wide as the screen allows (max 560 px), narrower if needed to fit its height, but not below 320 px; then the page scrolls.
+
 ### Input
 
 | Input | Action |
@@ -202,7 +216,7 @@ Hit-testing is a flat list of rects/circles checked in reverse draw order; point
 | Click / drag volume | Send `volume` while dragging (throttled to one per frame). |
 | Click playlist row | Open + play that track. |
 | Wheel over playlist | Scroll by rows. |
-| Double-click visual screen | Open fullscreen visual (double-click / Esc closes it). |
+| Double-click / double-tap visual screen | Open fullscreen visual (double-click / double-tap / Esc closes it). Detected from two `click`s, as touch browsers don't fire `dblclick` reliably. |
 | Visual panel | Preset label (opens source) / NEXT / PLAY RND toggle / FULLSCREEN. |
 | Click running line | Open its link in a new tab. |
 | Click link button | Open the platform page in a new tab. |

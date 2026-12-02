@@ -5,6 +5,7 @@
  * Butterchurn and the presets are loaded lazily, so they don't delay the player.
  */
 import type { Visualizer } from 'butterchurn';
+import { MOBILE } from '../ui/layout.ts';
 import { PresetDeck, presetInfo, type PresetInfo } from './presets.ts';
 
 export const AUTO_SWITCH_MS = 5000;
@@ -14,6 +15,27 @@ export const BLEND_SEC = 1.5;
 export const MAX_RENDER_SIDE = 1920;
 /** How long the "double click to exit fullscreen" hint stays up after a single click. */
 export const EXIT_HINT_MS = 3000;
+
+/** Two clicks / taps this close in time (ms) and space (px) are a double-click. */
+export const DOUBLE_CLICK_MS = 500;
+export const DOUBLE_CLICK_PX = 40;
+
+/**
+ * Click listener that calls `action` on every second click of a pair. Used instead of
+ * `dblclick`, which touch browsers fire unreliably or not at all.
+ */
+export function onDoubleClick(action: () => void): (e: MouseEvent) => void {
+  let last: { t: number; x: number; y: number } | null = null;
+  return (e) => {
+    const { timeStamp: t, clientX: x, clientY: y } = e;
+    if (last && t - last.t <= DOUBLE_CLICK_MS && Math.hypot(x - last.x, y - last.y) <= DOUBLE_CLICK_PX) {
+      last = null;
+      action();
+    } else {
+      last = { t, x, y };
+    }
+  };
+}
 
 /** The audio graph node the visuals listen to. */
 export interface AudioTap {
@@ -63,7 +85,7 @@ export class VisualHost {
     opts.slot.append(this.canvas);
     this.slotObserver = new ResizeObserver(() => this.resize());
     this.slotObserver.observe(opts.slot);
-    opts.slot.addEventListener('dblclick', this.onSlotDblClick);
+    opts.slot.addEventListener('click', this.onSlotClick);
     document.addEventListener('fullscreenchange', this.onFullscreenChange);
     this.canvas.addEventListener('webglcontextlost', this.onContextLost);
     this.canvas.addEventListener('webglcontextrestored', this.onContextRestored);
@@ -154,9 +176,9 @@ export class VisualHost {
     el.tabIndex = -1;
     el.setAttribute('role', 'dialog');
     el.setAttribute('aria-label', 'Visual, fullscreen. Press Escape or double-click to close.');
-    el.addEventListener('dblclick', () => this.closeFullscreen());
     // A single click shows how to get out; the first click of a double-click does too, harmlessly.
     el.addEventListener('click', () => this.showExitHint());
+    el.addEventListener('click', onDoubleClick(() => this.closeFullscreen()));
     el.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') this.closeFullscreen();
     });
@@ -206,7 +228,7 @@ export class VisualHost {
     this.fsObserver?.disconnect();
     this.fullscreen?.remove();
     this.fullscreen = null;
-    this.opts.slot.removeEventListener('dblclick', this.onSlotDblClick);
+    this.opts.slot.removeEventListener('click', this.onSlotClick);
     document.removeEventListener('fullscreenchange', this.onFullscreenChange);
   }
 
@@ -221,7 +243,7 @@ export class VisualHost {
       hint = document.createElement('div');
       hint.className = 'ivamp-fs-hint';
       hint.setAttribute('role', 'status');
-      hint.textContent = 'double click to exit fullscreen';
+      hint.textContent = `double ${MOBILE ? 'tap' : 'click'} to exit fullscreen`;
       el.append(hint);
     }
     // Restart the fade-in even if the hint is already showing.
@@ -283,10 +305,7 @@ export class VisualHost {
     this.start();
   };
 
-  private onSlotDblClick = (e: MouseEvent) => {
-    e.preventDefault();
-    this.openFullscreen();
-  };
+  private onSlotClick = onDoubleClick(() => this.openFullscreen());
 
   /** Leaving browser fullscreen (Esc, browser UI) closes the view too. */
   private onFullscreenChange = () => {
