@@ -208,7 +208,7 @@ export class Renderer {
       roundRect(ctx, r.x, r.y, Math.max(w, r.h), r.h, r.h / 2);
       ctx.fill();
     }
-    const tx = clamp(r.x + w - SEEK.thumb.w / 2, 12, r.x + r.w - SEEK.thumb.w + 1);
+    const tx = clamp(r.x + w - SEEK.thumb.w / 2, r.x - 1, r.x + r.w - SEEK.thumb.w + 1);
     const active = sameHit(v.pressed, { kind: 'seek' }) || sameHit(v.hover, { kind: 'seek' });
     drawThumb(ctx, tx, SEEK.thumb.y, SEEK.thumb.w, SEEK.thumb.h, 7, active);
     ctx.strokeStyle = '#7d8792';
@@ -260,6 +260,13 @@ export class Renderer {
         ctx.strokeStyle = '#2a5aa6';
         ctx.lineWidth = 0.8;
         ctx.stroke();
+        const gloss = ctx.createLinearGradient(0, b.cy - 13, 0, b.cy - 2);
+        gloss.addColorStop(0, 'rgba(255, 255, 255, 0.7)');
+        gloss.addColorStop(1, 'rgba(255, 255, 255, 0.04)');
+        ctx.fillStyle = gloss;
+        ctx.beginPath();
+        ctx.ellipse(b.cx, b.cy - 7.5, 10, 5.5, 0, 0, Math.PI * 2);
+        ctx.fill();
         ctx.fillStyle = '#0f2b55';
         ctx.fill(this.icons.get(b.id)!);
       }
@@ -270,7 +277,12 @@ export class Renderer {
         ctx.fill();
       }
       if (pressed) {
-        ctx.fillStyle = 'rgba(20, 40, 70, 0.22)';
+        // Pushed in: the cavity's upper edge casts a shadow on the face.
+        const g = ctx.createLinearGradient(0, b.cy - BUTTON_FACE_RADIUS, 0, b.cy + BUTTON_FACE_RADIUS);
+        g.addColorStop(0, 'rgba(10, 20, 35, 0.6)');
+        g.addColorStop(0.45, 'rgba(20, 40, 70, 0.25)');
+        g.addColorStop(1, 'rgba(20, 40, 70, 0.1)');
+        ctx.fillStyle = g;
         ctx.beginPath();
         ctx.arc(b.cx, b.cy, BUTTON_FACE_RADIUS, 0, Math.PI * 2);
         ctx.fill();
@@ -398,6 +410,12 @@ export class Renderer {
       const label = `${i + 1}. ${trackLabel(track)}`;
       ctx.fillText(this.fit(label, p.durationX - lenW - 10 - p.textX, isCurrent), p.textX, y + 13);
     }
+    // The bezel's shadow also falls on the rows.
+    const shade = ctx.createLinearGradient(0, p.clip.y, 0, p.clip.y + 6);
+    shade.addColorStop(0, 'rgba(0, 0, 0, 0.45)');
+    shade.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = shade;
+    ctx.fillRect(p.clip.x, p.clip.y, p.clip.w, 6);
     ctx.restore();
 
     // Scroll thumb
@@ -509,11 +527,22 @@ function drawThumb(
   g.addColorStop(0.5, active ? '#e4ecf5' : '#d7dde3');
   g.addColorStop(1, active ? '#a9b9cc' : '#97a1ac');
   ctx.fillStyle = g;
+  // Canvas shadows ignore the transform, so scale them by hand.
+  const scale = ctx.getTransform().a;
+  ctx.save();
+  ctx.shadowColor = 'rgba(10, 18, 28, 0.6)';
+  ctx.shadowBlur = 2.5 * scale;
+  ctx.shadowOffsetY = 1.5 * scale;
   roundRect(ctx, x, y, w, h, r);
   ctx.fill();
+  ctx.restore();
   if (stroke) {
     ctx.strokeStyle = active ? '#4a78b8' : '#6b7580';
     ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)';
+    ctx.lineWidth = 0.8;
+    roundRect(ctx, x + 1, y + 1, w - 2, h - 2, r - 1);
     ctx.stroke();
   }
 }

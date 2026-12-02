@@ -28,7 +28,7 @@ export interface IvampOptions {
   initialVolume?: number;
   /** Play the next track when one ends. */
   autoAdvance?: boolean;
-  /** CSS width of the player in px (height follows the 400×640 ratio). */
+  /** CSS width of the player in px (height follows the 424×726 ratio). */
   width?: number;
 }
 
@@ -47,6 +47,8 @@ const STYLE = `
 .ivamp-main { display: block; width: 100%; height: auto; aspect-ratio: ${WIDTH} / ${HEIGHT}; touch-action: pan-y; -webkit-tap-highlight-color: transparent; }
 .ivamp-screen { position: absolute; left: ${pct(S.x, WIDTH)}; top: ${pct(S.y, HEIGHT)}; width: ${pct(S.w, WIDTH)}; height: ${pct(S.h, HEIGHT)};
   border-radius: ${pct(S.radius, S.w)} / ${pct(S.radius, S.h)}; overflow: hidden; background: #06101f; cursor: zoom-in; }
+.ivamp-screen::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.75), inset 0 0 2px rgba(0, 0, 0, 0.6); }
 .ivamp-visual { display: block; width: 100%; height: 100%; }
 .ivamp-fullscreen { position: fixed; inset: 0; z-index: 2147483647; background: #000; line-height: 0; cursor: zoom-out; outline: none; }
 .ivamp-fs-hint { position: absolute; left: 50%; top: 24px; transform: translate(-50%, -6px); padding: 8px 14px; border-radius: 6px;

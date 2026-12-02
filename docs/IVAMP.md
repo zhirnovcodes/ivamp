@@ -5,7 +5,7 @@ It is built as a standalone repository and embedded into the portfolio site on r
 
 ![UI frame](../design/ivamp-frame.png)
 
-Vector source: [`design/ivamp-frame.svg`](../design/ivamp-frame.svg) (400 × 664 logical px).
+Vector source: [`design/ivamp-frame.svg`](../design/ivamp-frame.svg) (424 × 726 logical px).
 
 ---
 
@@ -159,7 +159,7 @@ All buffers (FFT scratch, window table, band ranges) are allocated once in the c
 
 ### Rendering
 
-- One `<canvas>`, logical size **400 × 664**, backing store scaled by `devicePixelRatio` (`ctx.setTransform(dpr, 0, 0, dpr, 0, 0)`), CSS-scaled to fit the portfolio container while keeping aspect ratio.
+- One `<canvas>`, logical size **424 × 726**, backing store scaled by `devicePixelRatio` (`ctx.setTransform(dpr, 0, 0, dpr, 0, 0)`), CSS-scaled to fit the portfolio container while keeping aspect ratio.
 - **Two layers:**
   - *Static layer* — everything marked `data-layer="static"` in the SVG (metal body, title bars, LCD panels, grooves, buttons, grid, labels). Drawn once to an `OffscreenCanvas` (or loaded from the SVG as an `Image`) and re-blitted each frame. Re-rendered only on resize/DPR change.
   - *Dynamic layer* — elements marked `data-layer="dynamic"`: time, duration, track index, marquee, seek fill + thumb, volume fill + thumb, button active/pressed states, visual-panel hover/pressed and PLAY RND LED, playlist rows, scroll thumb, footer.
@@ -168,21 +168,24 @@ All buffers (FFT scratch, window table, band ranges) are allocated once in the c
 - **Marquee:** scrolls at ~30 px/s only if the text is wider than the LCD; text drawn twice separated by `  ***  ` for a seamless loop.
 - **Buffering:** while `buffering` is true the time digits blink.
 - **Fonts:** currently system fonts (Tahoma/Verdana for UI, Consolas/Courier New for the LCD), the same stacks the SVG uses. *Planned:* bundle self-hosted `.woff2` fonts (loaded via `document.fonts.load()` before the first draw) so the canvas looks identical on every OS.
-- **Static layer source:** the SVG is imported as text, `data-layer="dynamic"` and `data-layer="visual"` elements are stripped, Play is reset to its neutral look, and the result is rasterised at the current scale.
+- **Static layer source:** the SVG is imported as text, `data-layer="dynamic"` and `data-layer="visual"` elements are stripped, and the result is rasterised at the current scale.
 
 ### Layout map (logical px, from the SVG)
 
 | Element | Rect / geometry | Hit id |
 |---|---|---|
-| Title bar ("V91") | `8, 6, 384×20` | — |
-| LCD | `12, 32, 376×86`; time baseline y=76; marquee clip `16, 92, 368×22` | — |
-| Seek slider | groove `12, 126, 376×10`; thumb 28×14; hit area padded to `12, 120, 376×22` | `seek` |
-| Prev / Play / Pause / Stop / Next | circles r=17 at x = 32, 72, 112, 152, 192; y = 164 | `prev` `play` `pause` `stop` `next` |
-| Volume | groove `244, 160, 140×8`; thumb 14×18; hit `240, 152, 148×24` | `volume` |
-| Visual screen | panel `12, 194, 376×152`; visual canvas over the inner rect `14, 196, 372×148` | dblclick → fullscreen |
-| Visual panel | strip `12, 350, 376×22`; y = 353, h = 16 (x / width): label `18/200`, NEXT `222/56`, PLAY RND `282/72` (LED at 292, 361), FULLSCREEN `358/24` | `vis-info` `vis-next` `vis-auto` `vis-fullscreen` |
-| Playlist | list `12, 400, 376×224`; row i: y = 404 + 18·i, h = 18 (12 visible rows); scrollbar `375, 404, 9×216` | `track:i`, `scroll` |
-| Footer | `12, 630, 376×24` | — |
+| Panels | player `12, 8, 400×200`; visual `12, 210, 400×202`; playlist `12, 414, 400×298`; transparent margins and gaps hold the drop shadows | — |
+| Title caps ("V91", "PLAYLIST") | top of the player and playlist panels; title slot `142, 15.5, 140×16` / `142, 421.5, 140×16` | — |
+| LCD | `24, 42, 376×86`; time baseline y=86; marquee clip `28, 102, 368×22` | — |
+| Seek slider | groove `24, 136, 376×10`; thumb 28×14; hit `24, 129, 376×24` | `seek` |
+| Prev / Play / Pause / Stop / Next | circles r=17 at x = 47, 87, 127, 167, 207; y = 177; scalloped cavity r=21.5 around them | `prev` `play` `pause` `stop` `next` |
+| Volume | groove `264, 173, 136×8`; thumb 14×18; hit `258, 163, 146×28` | `volume` |
+| Visual screen | bezel `24, 220, 376×152`; visual canvas over the inner rect `26, 222, 372×148` | dblclick → fullscreen |
+| Visual controls | y = 384, h = 16 (x / width): label `24/197`, NEXT `231/56`, PLAY RND `290/72` (LED at 300, 392), FULLSCREEN `374/24` | `vis-info` `vis-next` `vis-auto` `vis-fullscreen` |
+| Playlist | list `24, 448, 376×224`; row i: y = 452 + 18·i, h = 18 (12 visible rows); scrollbar `387, 452, 9×216` | `track:i`, `scroll` |
+| Footer | `24, 680, 376×22` | — |
+
+Depth comes from three SVG filters, rasterised once with the static layer: `panelShadow` (floating panels), `cavity` (recesses), `raised` (buttons, caps). Light comes from the top.
 
 Hit-testing is a flat list of rects/circles checked in reverse draw order; pointer events use `setPointerCapture` so slider drags keep working outside the canvas.
 

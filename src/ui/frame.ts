@@ -12,14 +12,6 @@ function cleanSvg(): string {
   const doc = new DOMParser().parseFromString(frameSvg, 'image/svg+xml');
   // Dynamic parts are drawn by the renderer; the visual screen's content by the active visual.
   doc.querySelectorAll('[data-layer="dynamic"], [data-layer="visual"]').forEach((el) => el.remove());
-  // The mockup shows Play in its active state; the static layer needs it neutral.
-  const play = doc.getElementById('btn-play');
-  if (play) {
-    const face = play.querySelectorAll('circle')[1];
-    face?.setAttribute('fill', 'url(#btn)');
-    face?.setAttribute('stroke', '#7a848f');
-    play.querySelector('path')?.setAttribute('fill', '#2a3440');
-  }
   doc.documentElement.setAttribute('width', '__W__');
   doc.documentElement.setAttribute('height', '__H__');
   cleanedSvg = new XMLSerializer().serializeToString(doc);

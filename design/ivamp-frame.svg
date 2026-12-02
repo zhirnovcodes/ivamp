@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
   Ivamp — UI frame (vector mockup)
-  Canvas size: 400 x 664 (logical px). Scale with devicePixelRatio at runtime.
+  Canvas size: 424 x 726 (logical px). Scale with devicePixelRatio at runtime.
+
+  Three separate panels (player, visual, playlist) on a transparent background; the
+  12 px side margin and the gaps hold their drop shadows.
 
   Layer convention:
     data-layer="static"   → chrome/frame, can be pre-rendered once to an offscreen canvas
@@ -9,7 +12,7 @@
     data-layer="visual"   → drawn by the active visual (the spectrum screen); stripped from the static layer
     data-hit="…"          → interactive hit region (see docs/IVAMP.md § Layout map)
 -->
-<svg xmlns="http://www.w3.org/2000/svg" width="400" height="664" viewBox="0 0 400 664">
+<svg xmlns="http://www.w3.org/2000/svg" width="424" height="726" viewBox="0 0 424 726">
   <defs>
     <!-- Brushed metal body -->
     <linearGradient id="metal" x1="0" y1="0" x2="0" y2="1">
@@ -81,7 +84,7 @@
       <rect width="4" height="3" fill="#fff"/>
     </pattern>
     <mask id="segMask">
-      <rect x="0" y="0" width="400" height="664" fill="url(#segments)"/>
+      <rect x="0" y="0" width="400" height="738" fill="url(#segments)"/>
     </mask>
     <!-- Playlist -->
     <linearGradient id="list" x1="0" y1="0" x2="0" y2="1">
@@ -94,36 +97,108 @@
     </linearGradient>
     <clipPath id="lcdClip"><rect x="16" y="92" width="368" height="22"/></clipPath>
     <clipPath id="listClip"><rect x="14" y="378" width="358" height="220"/></clipPath>
+
+    <!-- ===== Depth: bevels, cavities, shadows (light comes from the top) ===== -->
+    <linearGradient id="panelRim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.12" stop-color="#e3e8ed"/>
+      <stop offset="0.6" stop-color="#aab4bf"/>
+      <stop offset="1" stop-color="#6d7885"/>
+    </linearGradient>
+    <linearGradient id="rimLight" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.5" stop-color="#ffffff" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0.15"/>
+    </linearGradient>
+    <linearGradient id="capSteel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8794a3"/>
+      <stop offset="0.45" stop-color="#566271"/>
+      <stop offset="0.5" stop-color="#3c4753"/>
+      <stop offset="1" stop-color="#5b6775"/>
+    </linearGradient>
+    <linearGradient id="bezel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3b444f"/>
+      <stop offset="0.5" stop-color="#7c8691"/>
+      <stop offset="1" stop-color="#d5dbe1"/>
+    </linearGradient>
+    <linearGradient id="gloss" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.95"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0.05"/>
+    </linearGradient>
+    <!-- Panel floating above the page -->
+    <filter id="panelShadow" filterUnits="userSpaceOnUse" x="0" y="0" width="424" height="738" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="3" stdDeviation="3.2" flood-color="#000" flood-opacity="0.5" result="s"/>
+      <feDropShadow in="SourceGraphic" dx="0" dy="1" stdDeviation="0.7" flood-color="#000" flood-opacity="0.5" result="t"/>
+      <feMerge><feMergeNode in="s"/><feMergeNode in="t"/></feMerge>
+    </filter>
+    <!-- Cut into the metal: dark upper edge, lit lower lip, shadow falling inside -->
+    <filter id="cavity" filterUnits="userSpaceOnUse" x="0" y="0" width="424" height="738" color-interpolation-filters="sRGB">
+      <feFlood flood-color="#fff" flood-opacity="0.75"/>
+      <feComposite in2="SourceAlpha" operator="in"/>
+      <feOffset dy="1.3" result="lip"/>
+      <feFlood flood-color="#2c3641" flood-opacity="0.6"/>
+      <feComposite in2="SourceAlpha" operator="in"/>
+      <feOffset dy="-0.8" result="edge"/>
+      <feFlood flood-color="#0a121c" flood-opacity="0.85"/>
+      <feComposite in2="SourceAlpha" operator="out"/>
+      <feGaussianBlur stdDeviation="1.8"/>
+      <feOffset dy="1.8"/>
+      <feComposite in2="SourceAlpha" operator="in" result="inner"/>
+      <feMerge>
+        <feMergeNode in="lip"/><feMergeNode in="edge"/><feMergeNode in="SourceGraphic"/><feMergeNode in="inner"/>
+      </feMerge>
+    </filter>
+    <!-- Standing proud of the metal: lit top edge, shaded bottom edge, drop shadow -->
+    <filter id="raised" filterUnits="userSpaceOnUse" x="0" y="0" width="424" height="738" color-interpolation-filters="sRGB">
+      <feOffset in="SourceAlpha" dy="1" result="down"/>
+      <feFlood flood-color="#fff" flood-opacity="0.75"/>
+      <feComposite in2="down" operator="out"/>
+      <feComposite in2="SourceAlpha" operator="in" result="light"/>
+      <feOffset in="SourceAlpha" dy="-1" result="up"/>
+      <feFlood flood-color="#101820" flood-opacity="0.45"/>
+      <feComposite in2="up" operator="out"/>
+      <feComposite in2="SourceAlpha" operator="in" result="dark"/>
+      <feDropShadow in="SourceGraphic" dx="0" dy="1.5" stdDeviation="1.1" flood-color="#0a121c" flood-opacity="0.6" result="body"/>
+      <feMerge><feMergeNode in="body"/><feMergeNode in="light"/><feMergeNode in="dark"/></feMerge>
+    </filter>
+    <!-- Round transport button, centred on 0,0 -->
+    <g id="roundBtn">
+      <circle r="17" fill="url(#btnRing)"/>
+      <circle r="15" fill="url(#btn)" stroke="#6b7580" stroke-width="0.8"/>
+      <ellipse cy="-7.5" rx="10" ry="5.5" fill="url(#gloss)"/>
+    </g>
+    <!-- Sculpted top cap: dark steel, deeper in the middle to carry the title -->
+    <path id="cap" d="M17 14 a9 9 0 0 1 9 -9 H398 a9 9 0 0 1 9 9 V21 H300 q-4 0 -6 3 t-6 3 H136 q-4 0 -6 -3 t-6 -3 H17 Z" fill="url(#capSteel)"/>
+    <g id="ridges">
+      <path d="M28 9.5 H124 M28 13.5 H124 M28 17.5 H124 M300 9.5 H396 M300 13.5 H396 M300 17.5 H396" stroke="#1d252e"/>
+      <path d="M28 10.5 H124 M28 14.5 H124 M28 18.5 H124 M300 10.5 H396 M300 14.5 H396 M300 18.5 H396" stroke="#a5b1be"/>
+    </g>
   </defs>
 
-  <!-- ============ BODY ============ -->
-  <g id="body" data-layer="static">
-    <rect x="0.5" y="0.5" width="399" height="663" rx="10" fill="url(#metal)" stroke="#5f6872"/>
-    <rect x="1.5" y="1.5" width="397" height="661" rx="9" fill="none" stroke="#ffffff" stroke-opacity="0.7"/>
-  </g>
-
-  <!-- ============ TITLE BAR ============ -->
-  <g id="title-bar" data-layer="static">
-    <rect x="8" y="6" width="384" height="20" rx="4" fill="url(#titleBar)"/>
-    <g stroke="#8a949e" stroke-width="1">
-      <line x1="18" y1="12" x2="164" y2="12"/>
-      <line x1="18" y1="16" x2="164" y2="16"/>
-      <line x1="18" y1="20" x2="164" y2="20"/>
-      <line x1="236" y1="12" x2="382" y2="12"/>
-      <line x1="236" y1="16" x2="382" y2="16"/>
-      <line x1="236" y1="20" x2="382" y2="20"/>
+  <!-- ==================== PLAYER PANEL ==================== -->
+  <g id="player-panel">
+    <g id="player-body" data-layer="static">
+      <rect x="12.5" y="8.5" width="399" height="199" rx="12" fill="url(#panelRim)" stroke="#3f4a56" filter="url(#panelShadow)"/>
+      <rect x="13.6" y="9.6" width="396.8" height="196.8" rx="11" fill="none" stroke="url(#rimLight)" stroke-width="1.2"/>
+      <rect x="16.5" y="12.5" width="391" height="191" rx="8.5" fill="url(#metal)" stroke="#75808c"/>
+      <rect x="17.5" y="13.5" width="389" height="189" rx="7.5" fill="none" stroke="#ffffff" stroke-opacity="0.75"/>
     </g>
-    <text x="200" y="21" text-anchor="middle" font-family="Tahoma, Verdana, sans-serif" font-size="13" font-weight="bold" letter-spacing="3" fill="#eef3f8">V91</text>
-  </g>
+    <g id="title-bar" data-layer="static">
+      <g filter="url(#raised)"><use href="#cap" y="8"/></g>
+      <use href="#ridges" y="8"/>
+      <rect x="142" y="15.5" width="140" height="16" rx="8" fill="#17222f" filter="url(#cavity)"/>
+      <text x="213.5" y="28.2" text-anchor="middle" font-family="Tahoma, Verdana, sans-serif" font-size="13" font-weight="bold" letter-spacing="3" fill="#eef3f8">V91</text>
+    </g>
 
   <!-- ============ LCD DISPLAY ============ -->
   <g id="display">
     <g data-layer="static">
-      <rect x="12" y="32" width="376" height="86" rx="6" fill="#7c8691"/>
-      <rect x="14" y="34" width="372" height="82" rx="5" fill="url(#lcd)"/>
-      <rect x="14" y="34" width="372" height="82" rx="5" fill="url(#lcdGloss)"/>
-      <line x1="22" y1="88" x2="378" y2="88" stroke="#2b4a78" stroke-width="1"/>
+      <rect x="24" y="42" width="376" height="86" rx="7" fill="url(#bezel)" filter="url(#cavity)"/>
+      <rect x="26" y="44" width="372" height="82" rx="5" fill="url(#lcd)" filter="url(#cavity)"/>
+      <rect x="26" y="44" width="372" height="82" rx="5" fill="url(#lcdGloss)"/>
+      <line x1="34" y1="98" x2="390" y2="98" stroke="#2b4a78"/>
     </g>
+    <g transform="translate(12 10)">
     <g data-layer="dynamic" filter="url(#glow)">
       <!-- state icon: play -->
       <path id="state-icon" d="M24 54 L36 61 L24 68 Z" fill="#9fd2ff"/>
@@ -135,80 +210,100 @@
         <text id="track-name" x="22" y="108" font-family="Tahoma, Verdana, sans-serif" font-size="14" fill="#cfe8ff">Ivory Tape - Welcome Home  ::  03:04  ***  Ivory Tape - Welcome Home</text>
       </g>
     </g>
+    </g>
   </g>
 
   <!-- ============ SEEK SLIDER ============ -->
   <g id="seek" data-hit="seek">
     <g data-layer="static">
-      <rect x="12" y="126" width="376" height="10" rx="5" fill="url(#groove)"/>
-      <rect x="13" y="127" width="374" height="8" rx="4" fill="#1a2533"/>
+      <rect x="24" y="136" width="376" height="10" rx="5" fill="#1a2533" filter="url(#cavity)"/>
     </g>
     <g data-layer="dynamic">
       <!-- progress 36% (01:07 / 03:04) -->
-      <rect id="seek-fill" x="13" y="127" width="134" height="8" rx="4" fill="url(#fillBlue)"/>
-      <rect id="seek-thumb" x="133" y="124" width="28" height="14" rx="7" fill="url(#thumb)" stroke="#6b7580"/>
-      <line x1="143" y1="128" x2="143" y2="134" stroke="#7d8792"/>
-      <line x1="147" y1="128" x2="147" y2="134" stroke="#7d8792"/>
-      <line x1="151" y1="128" x2="151" y2="134" stroke="#7d8792"/>
+      <rect id="seek-fill" x="25" y="137" width="134" height="8" rx="4" fill="url(#fillBlue)"/>
+      <rect id="seek-thumb" x="145" y="134" width="28" height="14" rx="7" fill="url(#thumb)" stroke="#6b7580" filter="url(#raised)"/>
+      <path d="M155.5 138 v6 M159.5 138 v6 M163.5 138 v6" stroke="#7d8792"/>
     </g>
   </g>
 
   <!-- ============ TRANSPORT ============ -->
-  <g id="transport" data-layer="static">
-    <!-- prev -->
-    <g id="btn-prev" data-hit="prev">
-      <circle cx="32" cy="164" r="17" fill="url(#btnRing)"/>
-      <circle cx="32" cy="164" r="15" fill="url(#btn)" stroke="#7a848f" stroke-width="0.8"/>
-      <path d="M24 158 h3 v12 h-3 Z M38 158 L28 164 L38 170 Z" fill="#2a3440"/>
+  <g id="transport">
+    <g data-layer="static">
+      <!-- scalloped trough the buttons sit in -->
+      <g id="transport-well" fill="#929daa" filter="url(#cavity)">
+        <rect x="47" y="164" width="160" height="26"/>
+        <circle cx="47" cy="177" r="21.5"/>
+        <circle cx="87" cy="177" r="21.5"/>
+        <circle cx="127" cy="177" r="21.5"/>
+        <circle cx="167" cy="177" r="21.5"/>
+        <circle cx="207" cy="177" r="21.5"/>
+      </g>
+      <g id="btn-prev" data-hit="prev">
+        <g filter="url(#raised)"><use href="#roundBtn" x="47" y="177"/></g>
+        <path d="M39 171 h3 v12 h-3 Z M53 171 L43 177 L53 183 Z" fill="#2a3440"/>
+      </g>
+      <g id="btn-play" data-hit="play">
+        <g filter="url(#raised)"><use href="#roundBtn" x="87" y="177"/></g>
+        <path d="M82 169 L95 177 L82 185 Z" fill="#2a3440"/>
+      </g>
+      <g id="btn-pause" data-hit="pause">
+        <g filter="url(#raised)"><use href="#roundBtn" x="127" y="177"/></g>
+        <path d="M121 170 h4 v14 h-4 Z M129 170 h4 v14 h-4 Z" fill="#2a3440"/>
+      </g>
+      <g id="btn-stop" data-hit="stop">
+        <g filter="url(#raised)"><use href="#roundBtn" x="167" y="177"/></g>
+        <path d="M161 171 h12 v12 h-12 Z" fill="#2a3440"/>
+      </g>
+      <g id="btn-next" data-hit="next">
+        <g filter="url(#raised)"><use href="#roundBtn" x="207" y="177"/></g>
+        <path d="M201 171 L211 177 L201 183 Z M212 171 h3 v12 h-3 Z" fill="#2a3440"/>
+      </g>
     </g>
-    <!-- play (active state shown) -->
-    <g id="btn-play" data-hit="play">
-      <circle cx="72" cy="164" r="17" fill="url(#btnRing)"/>
-      <circle cx="72" cy="164" r="15" fill="url(#btnActive)" stroke="#2a5aa6" stroke-width="0.8"/>
-      <path d="M67 156 L80 164 L67 172 Z" fill="#0f2b55"/>
-    </g>
-    <!-- pause -->
-    <g id="btn-pause" data-hit="pause">
-      <circle cx="112" cy="164" r="17" fill="url(#btnRing)"/>
-      <circle cx="112" cy="164" r="15" fill="url(#btn)" stroke="#7a848f" stroke-width="0.8"/>
-      <path d="M106 157 h4 v14 h-4 Z M114 157 h4 v14 h-4 Z" fill="#2a3440"/>
-    </g>
-    <!-- stop -->
-    <g id="btn-stop" data-hit="stop">
-      <circle cx="152" cy="164" r="17" fill="url(#btnRing)"/>
-      <circle cx="152" cy="164" r="15" fill="url(#btn)" stroke="#7a848f" stroke-width="0.8"/>
-      <rect x="146" y="158" width="12" height="12" rx="1" fill="#2a3440"/>
-    </g>
-    <!-- next -->
-    <g id="btn-next" data-hit="next">
-      <circle cx="192" cy="164" r="17" fill="url(#btnRing)"/>
-      <circle cx="192" cy="164" r="15" fill="url(#btn)" stroke="#7a848f" stroke-width="0.8"/>
-      <path d="M186 158 L196 164 L186 170 Z M197 158 h3 v12 h-3 Z" fill="#2a3440"/>
+    <!-- play, active state -->
+    <g data-layer="dynamic">
+      <circle cx="87" cy="177" r="15" fill="url(#btnActive)" stroke="#2a5aa6" stroke-width="0.8"/>
+      <ellipse cx="87" cy="169.5" rx="10" ry="5.5" fill="url(#gloss)" opacity="0.7"/>
+      <path d="M82 169 L95 177 L82 185 Z" fill="#0f2b55"/>
     </g>
   </g>
 
   <!-- ============ VOLUME ============ -->
   <g id="volume" data-hit="volume">
     <g data-layer="static">
-      <path d="M220 160 h5 l6 -5 v18 l-6 -5 h-5 Z" fill="#3a444f"/>
-      <path d="M234 159 q4 5 0 10" fill="none" stroke="#3a444f" stroke-width="1.5"/>
-      <rect x="244" y="160" width="140" height="8" rx="4" fill="url(#groove)"/>
-      <rect x="245" y="161" width="138" height="6" rx="3" fill="#1a2533"/>
+      <g id="speaker">
+        <path d="M240 174 h5 l6 -5 v18 l-6 -5 h-5 Z" fill="#ffffff"/>
+        <path d="M240 173 h5 l6 -5 v18 l-6 -5 h-5 Z" fill="#3a444f"/>
+        <path d="M254 173 q4 5 0 10" fill="none" stroke="#ffffff" stroke-width="1.5"/>
+        <path d="M254 172 q4 5 0 10" fill="none" stroke="#3a444f" stroke-width="1.5"/>
+      </g>
+      <rect x="264" y="173" width="136" height="8" rx="4" fill="#1a2533" filter="url(#cavity)"/>
     </g>
     <g data-layer="dynamic">
       <!-- volume 75% -->
-      <rect id="volume-fill" x="245" y="161" width="104" height="6" rx="3" fill="url(#fillBlue)"/>
-      <rect id="volume-thumb" x="342" y="155" width="14" height="18" rx="4" fill="url(#thumb)" stroke="#6b7580"/>
+      <rect id="volume-fill" x="265" y="174" width="100" height="6" rx="3" fill="url(#fillBlue)"/>
+      <rect id="volume-thumb" x="358" y="168" width="14" height="18" rx="4" fill="url(#thumb)" stroke="#6b7580" filter="url(#raised)"/>
     </g>
   </g>
+  </g>
+
+  <!-- ==================== VISUAL PANEL ==================== -->
+  <!-- Moved up 6px to close the gap; layout.ts has the final coordinates. -->
+  <g id="visual-panel" transform="translate(0 -6)">
+    <g id="visual-body" data-layer="static">
+      <rect x="12.5" y="216.5" width="399" height="201" rx="12" fill="url(#panelRim)" stroke="#3f4a56" filter="url(#panelShadow)"/>
+      <rect x="13.6" y="217.6" width="396.8" height="198.8" rx="11" fill="none" stroke="url(#rimLight)" stroke-width="1.2"/>
+      <rect x="16.5" y="220.5" width="391" height="193" rx="8.5" fill="url(#metal)" stroke="#75808c"/>
+      <rect x="17.5" y="221.5" width="389" height="191" rx="7.5" fill="none" stroke="#ffffff" stroke-opacity="0.75"/>
+    </g>
 
   <!-- ============ SPECTRUM (16 bands, read-only) ============ -->
   <g id="spectrum">
     <g data-layer="static">
-      <rect x="12" y="194" width="376" height="152" rx="6" fill="#7c8691"/>
-      <rect x="14" y="196" width="372" height="148" rx="5" fill="url(#lcd)"/>
+      <rect x="24" y="226" width="376" height="152" rx="7" fill="url(#bezel)" filter="url(#cavity)"/>
+      <rect x="26" y="228" width="372" height="148" rx="5" fill="url(#lcd)" filter="url(#cavity)"/>
     </g>
-    <!-- Visual screen: inner rect 14,196 372x148. Everything below is what the
+    <g transform="translate(12 32)">
+    <!-- Visual screen: inner rect 26,222 372x148 (14,196 before the translates). Everything below is what the
          "Spectrum" visual draws; other visuals replace it. -->
     <g data-layer="visual">
       <text x="22" y="209" font-family="Tahoma, Verdana, sans-serif" font-size="9" font-weight="bold" letter-spacing="1.5" fill="#6f9fd6">SPECTRUM · 16 BAND</text>
@@ -275,62 +370,70 @@
         <rect x="364" y="300" width="15" height="2"/>
       </g>
     </g>
+    </g>
   </g>
 
-  <!-- ============ VISUAL PANEL ============ -->
-  <g id="visual-panel">
+  <!-- ============ VISUAL CONTROLS ============ -->
+  <g id="visual-controls">
     <g data-layer="static">
-      <rect x="12" y="350" width="376" height="22" rx="4" fill="url(#metalStrip)" stroke="#8a949e"/>
+      <g fill="#929daa" filter="url(#cavity)">
+        <rect x="229" y="388" width="135" height="20" rx="10"/>
+        <rect x="372" y="388" width="28" height="20" rx="10"/>
+      </g>
       <g font-family="Tahoma, Verdana, sans-serif" font-size="8.5" font-weight="bold" letter-spacing="0.8" fill="#2a3440" text-anchor="middle">
         <!-- Visual name / author label (text is dynamic). Clicking it opens the visual's source. -->
         <g id="vis-info" data-hit="vis-info">
-          <rect x="18" y="353" width="200" height="16" rx="3" fill="url(#lcd)" stroke="#6b7580"/>
+          <rect x="24" y="389" width="197" height="18" rx="4" fill="url(#lcd)" filter="url(#cavity)"/>
         </g>
         <g id="vis-next" data-hit="vis-next">
-          <rect x="222" y="353" width="56" height="16" rx="8" fill="url(#thumb)" stroke="#6b7580"/>
-          <text x="250" y="364.5">NEXT</text>
+          <rect x="231" y="390" width="56" height="16" rx="8" fill="url(#thumb)" stroke="#5b6570" stroke-width="0.8" filter="url(#raised)"/>
+          <text x="259" y="401.5">NEXT</text>
         </g>
         <g id="vis-auto" data-hit="vis-auto">
-          <rect x="282" y="353" width="72" height="16" rx="8" fill="url(#thumb)" stroke="#6b7580"/>
-          <circle cx="292" cy="361" r="3" fill="#3a4a5c" stroke="#59646f" stroke-width="0.6"/>
-          <text x="325" y="364.5">PLAY RND</text>
+          <rect x="290" y="390" width="72" height="16" rx="8" fill="url(#thumb)" stroke="#5b6570" stroke-width="0.8" filter="url(#raised)"/>
+          <circle cx="300" cy="398" r="3" fill="#3a4a5c" stroke="#59646f" stroke-width="0.6"/>
+          <text x="333" y="401.5">PLAY RND</text>
         </g>
         <g id="vis-fullscreen" data-hit="vis-fullscreen">
-          <rect x="358" y="353" width="24" height="16" rx="8" fill="url(#thumb)" stroke="#6b7580"/>
-          <path d="M365 359 v-3 h3 M372 356 h3 v3 M375 363 v3 h-3 M368 366 h-3 v-3" fill="none" stroke="#2a3440" stroke-width="1.2"/>
+          <rect x="374" y="390" width="24" height="16" rx="8" fill="url(#thumb)" stroke="#5b6570" stroke-width="0.8" filter="url(#raised)"/>
+          <path d="M381 396 v-3 h3 M388 393 h3 v3 M391 400 v3 h-3 M384 403 h-3 v-3" fill="none" stroke="#2a3440" stroke-width="1.2"/>
         </g>
       </g>
     </g>
     <g data-layer="dynamic">
       <!-- PLAY RND on: lit LED -->
-      <circle id="vis-auto-led" cx="292" cy="361" r="3" fill="#5fb4ff" stroke="#2a5aa6" stroke-width="0.6"/>
+      <circle id="vis-auto-led" cx="300" cy="398" r="3" fill="#5fb4ff" stroke="#2a5aa6" stroke-width="0.6"/>
       <!-- Active visual: name (bold) · author -->
-      <text x="23" y="364.5" font-family="Tahoma, Verdana, sans-serif" font-size="8.5"><tspan font-weight="bold" fill="#8fc4ff">Spectrum</tspan></text>
+      <text x="30" y="401.5" font-family="Tahoma, Verdana, sans-serif" font-size="8.5"><tspan font-weight="bold" fill="#8fc4ff">Spectrum</tspan></text>
     </g>
   </g>
+  </g>
 
-  <!-- Playlist and footer sit 24px lower than in the first mockup to make room for the visual panel. -->
-  <g transform="translate(0 24)">
+  <!-- ==================== PLAYLIST PANEL ==================== -->
+  <!-- Moved up 12px to close the gaps; layout.ts has the final coordinates. -->
+  <g id="playlist-panel" transform="translate(0 -12)">
+    <g id="playlist-body" data-layer="static">
+      <rect x="12.5" y="426.5" width="399" height="297" rx="12" fill="url(#panelRim)" stroke="#3f4a56" filter="url(#panelShadow)"/>
+      <rect x="13.6" y="427.6" width="396.8" height="294.8" rx="11" fill="none" stroke="url(#rimLight)" stroke-width="1.2"/>
+      <rect x="16.5" y="430.5" width="391" height="289" rx="8.5" fill="url(#metal)" stroke="#75808c"/>
+      <rect x="17.5" y="431.5" width="389" height="287" rx="7.5" fill="none" stroke="#ffffff" stroke-opacity="0.75"/>
+    </g>
+    <g id="playlist-title" data-layer="static">
+      <g filter="url(#raised)"><use href="#cap" y="426"/></g>
+      <use href="#ridges" y="426"/>
+      <rect x="142" y="433.5" width="140" height="16" rx="8" fill="#17222f" filter="url(#cavity)"/>
+      <text x="213" y="445.5" text-anchor="middle" font-family="Tahoma, Verdana, sans-serif" font-size="11" font-weight="bold" letter-spacing="2" fill="#eef3f8">PLAYLIST</text>
+    </g>
 
   <!-- ============ PLAYLIST ============ -->
   <g id="playlist">
     <g data-layer="static">
-      <rect x="8" y="352" width="384" height="20" rx="4" fill="url(#titleBar)"/>
-      <g stroke="#8a949e" stroke-width="1">
-        <line x1="18" y1="358" x2="154" y2="358"/>
-        <line x1="18" y1="362" x2="154" y2="362"/>
-        <line x1="18" y1="366" x2="154" y2="366"/>
-        <line x1="246" y1="358" x2="382" y2="358"/>
-        <line x1="246" y1="362" x2="382" y2="362"/>
-        <line x1="246" y1="366" x2="382" y2="366"/>
-      </g>
-      <text x="200" y="367" text-anchor="middle" font-family="Tahoma, Verdana, sans-serif" font-size="11" font-weight="bold" letter-spacing="2" fill="#eef3f8">PLAYLIST</text>
-      <rect x="12" y="376" width="376" height="224" rx="4" fill="#7c8691"/>
-      <rect x="13" y="377" width="374" height="222" rx="3" fill="url(#list)"/>
+      <rect x="24" y="460" width="376" height="224" rx="7" fill="url(#bezel)" filter="url(#cavity)"/>
+      <rect x="26" y="462" width="372" height="220" rx="5" fill="url(#list)" filter="url(#cavity)"/>
       <!-- scrollbar -->
-      <rect x="375" y="380" width="9" height="216" rx="4" fill="#0a1830" stroke="#2b4a78"/>
+      <rect x="387" y="464" width="9" height="216" rx="4" fill="#0a1830" stroke="#2b4a78"/>
     </g>
-    <g data-layer="dynamic">
+    <g data-layer="dynamic" transform="translate(12 84)">
       <rect id="scroll-thumb" x="376" y="381" width="7" height="214" rx="3.5" fill="url(#thumb)" opacity="0.85"/>
       <!-- rows: row i → y = 380 + i*18, height 18 ; data-hit="track:i" -->
       <rect id="row-active" x="14" y="488" width="358" height="18" fill="url(#rowActive)"/>
@@ -356,11 +459,11 @@
   <!-- ============ FOOTER ============ -->
   <g id="footer">
     <g data-layer="static">
-      <rect x="12" y="606" width="376" height="24" rx="4" fill="url(#metalStrip)" stroke="#8a949e"/>
+      <rect x="24" y="692" width="376" height="22" rx="6" fill="#c3cbd3" filter="url(#cavity)"/>
     </g>
     <g data-layer="dynamic" font-family="Tahoma, Verdana, sans-serif" font-size="11" fill="#2a3440">
-      <text id="footer-count" x="22" y="622">Tracks: 12</text>
-      <text id="footer-total" x="378" y="622" text-anchor="end">Total: 43:00</text>
+      <text id="footer-count" x="34" y="707.5">Tracks: 12</text>
+      <text id="footer-total" x="390" y="707.5" text-anchor="end">Total: 43:00</text>
     </g>
   </g>
   </g>
