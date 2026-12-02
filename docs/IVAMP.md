@@ -195,14 +195,14 @@ Hit-testing is a flat list of rects/circles checked in reverse draw order; point
 
 ### Mobile layout (`?mobile=true`)
 
-Same player, logical size **424 × 784**. Differences from the map above:
+Same player, logical size **424 × 748**. Differences from the map above:
 
 | Element | Mobile geometry |
 |---|---|
 | Running line | `28, 45, 368×40`, 18 px text; the rest of the player panel moves down 26 px |
 | Visual screen | `36, 236, 352×148` |
-| Visual controls | label `34, 396, 356×28`; below it, y = 434, h = 24 (touch area 8 px taller on each side; x / width): NEXT `86/76`, PLAY RND `166/98` (LED at 180, 446), FULLSCREEN `276/62` |
-| Playlist, footer, links | moved down 70 px |
+| Visual controls | label `34, 396, 198×28`, its text is a running line; to its right, y = 398, h = 24 (touch area 8 px taller on each side; x / width): NEXT, shown as `>>`, `242/40`, PLAY RND, shown as `RNG`, `286/56` (LED at 298, 410), FULLSCREEN `352/36` |
+| Playlist, footer, links | moved down 34 px |
 
 - **SVG:** `data-m-ATTR="value"` on an element replaces `ATTR` in the mobile layout (`frame.ts`).
 - **Size:** as wide as the screen allows (max 560 px), narrower if needed to fit its height, but not below 320 px; then the page scrolls.

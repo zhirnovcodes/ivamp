@@ -44,6 +44,8 @@ export class Renderer {
   private marqueeText = '';
   private marqueeWidth = 0;
   private tickerOffset = 0;
+  private visInfoOffset = 0;
+  private visInfoText = '';
   private readonly titleFit = new Map<string, string>();
   private readonly icons = new Map<string, Path2D>();
 
@@ -114,7 +116,7 @@ export class Renderer {
     this.drawSeek();
     this.drawButtons();
     this.drawVolume();
-    this.drawVisPanel();
+    animating = this.drawVisPanel(dt) || animating;
     this.drawPlaylist();
     this.drawFooter();
     this.drawLinks();
@@ -321,7 +323,7 @@ export class Renderer {
 
   // ------------------------------------------------------------------ visual panel
 
-  private drawVisPanel() {
+  private drawVisPanel(dt: number): boolean {
     const ctx = this.ctx;
     const v = this.view;
     if (v.visualAuto) {
@@ -355,7 +357,9 @@ export class Renderer {
       roundRect(ctx, b.x, b.y, b.w, b.h, b.h / 2);
       ctx.fill();
     }
+    if (VIS_INFO.scroll) return this.drawVisInfoRunning(infoActive, dt);
     this.drawVisInfo(infoActive);
+    return false;
   }
 
   /** "Name · Author" in the LCD label; just the name when there is no author. */
@@ -396,6 +400,45 @@ export class Renderer {
       ctx.fillRect(x, y + 1.5, end - x, 0.6);
     }
     ctx.restore();
+  }
+
+  /** The same label as a running line (mobile layout). Holds still under the pointer or keyboard focus. */
+  private drawVisInfoRunning(active: boolean, dt: number): boolean {
+    const ctx = this.ctx;
+    const { name, author, link } = this.view.visual;
+    if (!name) return false;
+    const { x: x0, y, fontSize } = VIS_INFO;
+    const label = VIS_BUTTONS.find((b) => b.id === 'info')!;
+    const hold = active || (link !== '' && sameHit(this.view.focus, { kind: 'vis', id: 'info' }));
+    const rest = (author ? ` · ${author}` : '') + MARQUEE_SEP;
+    if (name + rest !== this.visInfoText) {
+      this.visInfoText = name + rest;
+      this.visInfoOffset = 0;
+    }
+    const bold = `bold ${fontSize}px ${FONT_UI}`;
+    const normal = `${fontSize}px ${FONT_UI}`;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(label.x + 3, label.y, label.w - 6, label.h);
+    ctx.clip();
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.font = bold;
+    const nameW = ctx.measureText(name).width;
+    ctx.font = normal;
+    const loopW = nameW + ctx.measureText(rest).width;
+    if (!hold) this.visInfoOffset = (this.visInfoOffset + dt * MARQUEE_SPEED) % loopW;
+    for (let x = x0 - this.visInfoOffset; x < label.x + label.w; x += loopW) {
+      ctx.font = bold;
+      ctx.fillStyle = hold ? '#c9ecff' : '#8fc4ff';
+      ctx.fillText(name, x, y);
+      ctx.font = normal;
+      ctx.fillStyle = hold ? '#9fc4ec' : '#5b87bd';
+      ctx.fillText(rest, x + nameW, y);
+    }
+    ctx.restore();
+    return !hold;
   }
 
   // ------------------------------------------------------------------ playlist

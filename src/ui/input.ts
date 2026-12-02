@@ -98,6 +98,8 @@ export function attachInput(
     v.scroll = clampScroll(v, ((y - scrollGrab - inner.y) / (inner.h - thumbH)) * ms);
   };
 
+  const onClick = () => {};
+
   const onDown = (e: PointerEvent) => {
     if (e.button !== 0) return;
     c.unlock();
@@ -223,6 +225,9 @@ export function attachInput(
     }
   };
 
+  // Chrome moves a finger's tap to the nearest element with a click listener. Without one here,
+  // taps on the controls below the visual screen would land on the screen instead.
+  canvas.addEventListener('click', onClick);
   canvas.addEventListener('pointerdown', onDown);
   canvas.addEventListener('pointermove', onMove);
   canvas.addEventListener('pointerup', onUp);
@@ -232,6 +237,7 @@ export function attachInput(
   keyTarget.addEventListener('keydown', onKey);
 
   return () => {
+    canvas.removeEventListener('click', onClick);
     canvas.removeEventListener('pointerdown', onDown);
     canvas.removeEventListener('pointermove', onMove);
     canvas.removeEventListener('pointerup', onUp);
