@@ -19,10 +19,13 @@ import {
   TICKER,
   VIS_AUTO_LED,
   VIS_BUTTONS,
+  VIS_CREDIT,
   VIS_INFO,
   VOLUME,
   WIDTH,
+  type VisButtonId,
 } from './layout.ts';
+import { VISUAL_CREDIT, type PresetInfo } from '../visuals/presets.ts';
 import { formatLength, formatTime, maxScroll, sameHit, trackLabel, type HitId, type ViewState } from './view-state.ts';
 
 const MARQUEE_SPEED = 30; // px/s
@@ -340,14 +343,14 @@ export class Renderer {
       ctx.lineWidth = 0.6;
       ctx.stroke();
     }
-    let infoActive = false;
+    let active: VisButtonId | null = null;
     for (const b of VIS_BUTTONS) {
       const id: HitId = { kind: 'vis', id: b.id };
       const pressed = sameHit(v.pressed, id) && sameHit(v.hover, id);
       const hover = sameHit(v.hover, id) && !v.pressed;
       if (!pressed && !hover) continue;
-      if (b.id === 'info') {
-        infoActive = true;
+      if (b.id === 'info' || b.id === 'credit') {
+        active = b.id;
         ctx.fillStyle = pressed ? 'rgba(0, 0, 0, 0.25)' : 'rgba(120, 180, 255, 0.12)';
         roundRect(ctx, b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1, 3);
         ctx.fill();
@@ -357,18 +360,19 @@ export class Renderer {
       roundRect(ctx, b.x, b.y, b.w, b.h, b.h / 2);
       ctx.fill();
     }
-    if (VIS_INFO.scroll) return this.drawVisInfoRunning(infoActive, dt);
-    this.drawVisInfo(infoActive);
+    this.drawVisLabel('credit', VISUAL_CREDIT, VIS_CREDIT, active === 'credit');
+    if (VIS_INFO.scroll) return this.drawVisInfoRunning(active === 'info', dt);
+    this.drawVisLabel('info', v.visual, VIS_INFO, active === 'info');
     return false;
   }
 
-  /** "Name · Author" in the LCD label; just the name when there is no author. */
-  private drawVisInfo(active: boolean) {
+  /** "Name · Author" in an LCD label; just the name when there is no author. */
+  private drawVisLabel(id: 'info' | 'credit', info: PresetInfo, at: { x: number; y: number; w: number; fontSize: number }, active: boolean) {
     const ctx = this.ctx;
-    const { name, author, link } = this.view.visual;
+    const { name, author, link } = info;
     if (!name) return;
-    const { x, y, w, fontSize } = VIS_INFO;
-    const label = VIS_BUTTONS.find((b) => b.id === 'info')!;
+    const { x, y, w, fontSize } = at;
+    const label = VIS_BUTTONS.find((b) => b.id === id)!;
     ctx.save();
     ctx.beginPath();
     ctx.rect(x - 1, label.y, w + 2, label.h);
@@ -402,7 +406,7 @@ export class Renderer {
     ctx.restore();
   }
 
-  /** The same label as a running line (mobile layout). Holds still under the pointer or keyboard focus. */
+  /** The `info` label as a running line (mobile layout). Holds still under the pointer or keyboard focus. */
   private drawVisInfoRunning(active: boolean, dt: number): boolean {
     const ctx = this.ctx;
     const { name, author, link } = this.view.visual;
@@ -572,7 +576,7 @@ export class Renderer {
       ctx.rect(VOLUME.hit.x + 2, VOLUME.hit.y + 2, VOLUME.hit.w - 4, VOLUME.hit.h - 4);
     } else if (f.kind === 'vis') {
       const b = VIS_BUTTONS.find((b) => b.id === f.id)!;
-      roundRect(ctx, b.x - 2, b.y - 2, b.w + 4, b.h + 4, b.id === 'info' ? 5 : b.h / 2 + 2);
+      roundRect(ctx, b.x - 2, b.y - 2, b.w + 4, b.h + 4, b.id === 'info' || b.id === 'credit' ? 5 : b.h / 2 + 2);
     } else if (f.kind === 'link') {
       const l = LINKS.find((l) => l.id === f.id)!;
       roundRect(ctx, l.x - 2, l.y - 2, l.w + 4, l.h + 4, l.radius + 2);

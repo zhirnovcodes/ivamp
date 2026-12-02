@@ -26,7 +26,7 @@ export function hitTest(v: ViewState, x: number, y: number): HitId | null {
   }
   for (const b of VIS_BUTTONS) {
     if (b.id === 'info' && !v.visual.link) continue; // name without a link is just a label
-    const pad = b.id === 'info' ? 0 : VIS_HIT_PAD;
+    const pad = b.id === 'info' || b.id === 'credit' ? 0 : VIS_HIT_PAD;
     if (inRect({ x: b.x, y: b.y - pad, w: b.w, h: b.h + 2 * pad }, x, y)) return { kind: 'vis', id: b.id };
   }
   for (const l of LINKS) {
@@ -60,6 +60,7 @@ function clampScroll(v: ViewState, s: number) {
 /** Runs a visual-panel button. */
 export function visAction(vis: VisualHost, id: VisButtonId) {
   ({
+    credit: () => vis.openCredit(),
     info: () => vis.openSource(),
     next: () => vis.next(),
     auto: () => vis.toggleAuto(),

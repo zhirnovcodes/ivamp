@@ -32,7 +32,7 @@ export interface IvampOptions {
   initialVolume?: number;
   /** Play the next track when one ends. */
   autoAdvance?: boolean;
-  /** CSS width of the player in px (height follows the 424×714 ratio). Ignored in the mobile layout (?mobile=true). */
+  /** CSS width of the player in px (height follows the 424×742 ratio). Ignored in the mobile layout (?mobile=true). */
   width?: number;
 }
 

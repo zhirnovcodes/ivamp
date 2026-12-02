@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
   Ivamp — UI frame (vector mockup)
-  Canvas size: 424 x 714 (logical px). Scale with devicePixelRatio at runtime.
+  Canvas size: 424 x 742 (logical px). Scale with devicePixelRatio at runtime.
 
   Player and playlist + links panels on a transparent background; the 12 px side margin holds
   their drop shadows. The narrower, square-cornered visual panel lies underneath both (it is
@@ -11,10 +11,10 @@
     data-layer="static"   → chrome/frame, can be pre-rendered once to an offscreen canvas
     data-layer="dynamic"  → redrawn every frame from audio-thread state (time, bands, position…)
     data-layer="visual"   → drawn by the active visual (the spectrum screen); stripped from the static layer
-    data-m-ATTR="…"       → value of ATTR in the mobile layout (?mobile=true, 424 x 748); applied by src/ui/frame.ts
+    data-m-ATTR="…"       → value of ATTR in the mobile layout (?mobile=true, 424 x 786); applied by src/ui/frame.ts
     data-hit="…"          → interactive hit region (see docs/IVAMP.md § Layout map)
 -->
-<svg xmlns="http://www.w3.org/2000/svg" width="424" height="714" viewBox="0 0 424 714" data-m-viewBox="0 0 424 748">
+<svg xmlns="http://www.w3.org/2000/svg" width="424" height="742" viewBox="0 0 424 742" data-m-viewBox="0 0 424 786">
   <defs>
     <!-- Brushed metal body -->
     <linearGradient id="metal" x1="0" y1="0" x2="0" y2="1">
@@ -120,7 +120,7 @@
       <stop offset="0.94" stop-color="#b7c0c9"/>
       <stop offset="1" stop-color="#8b96a2"/>
     </linearGradient>
-    <linearGradient id="deckShade" gradientUnits="userSpaceOnUse" x1="0" y1="214" x2="0" y2="420" data-m-y2="428">
+    <linearGradient id="deckShade" gradientUnits="userSpaceOnUse" x1="0" y1="214" x2="0" y2="448" data-m-y2="466">
       <stop offset="0" stop-color="#0a121c" stop-opacity="0.75"/>
       <stop offset="0.025" stop-color="#0a121c" stop-opacity="0.35"/>
       <stop offset="0.07" stop-color="#0a121c" stop-opacity="0"/>
@@ -197,23 +197,36 @@
   <!-- Moved up 18px; layout.ts has the final coordinates. -->
   <g id="visual-panel" transform="translate(0 -18)" data-m-transform="translate(0 8)">
     <g id="visual-body" data-layer="static">
-      <!-- Visible between y = 214 and 420; the rest is hidden under the other panels. -->
-      <rect x="22.5" y="204.5" width="379" height="226" data-m-height="234" fill="url(#deck)" stroke="#3f4a56" filter="url(#panelShadow)"/>
-      <path d="M23.5 205 V430 M400.5 205 V430" data-m-d="M23.5 205 V438 M400.5 205 V438" stroke="#ffffff" stroke-opacity="0.6"/>
+      <!-- Visible between y = 214 and 448; the rest is hidden under the other panels. -->
+      <rect x="22.5" y="204.5" width="379" height="254" data-m-height="272" fill="url(#deck)" stroke="#3f4a56" filter="url(#panelShadow)"/>
+      <path d="M23.5 205 V458 M400.5 205 V458" data-m-d="M23.5 205 V476 M400.5 205 V476" stroke="#ffffff" stroke-opacity="0.6"/>
       <!-- guide grooves running under both panels -->
-      <path d="M28 205 V430 M396 205 V430" data-m-d="M28 205 V438 M396 205 V438" stroke="#3b4550" stroke-width="2"/>
-      <path d="M29.5 205 V430 M397.5 205 V430" data-m-d="M29.5 205 V438 M397.5 205 V438" stroke="#ffffff" stroke-opacity="0.6"/>
-      <rect x="22" y="214" width="380" height="206" data-m-height="214" fill="url(#deckShade)"/>
+      <path d="M28 205 V458 M396 205 V458" data-m-d="M28 205 V476 M396 205 V476" stroke="#3b4550" stroke-width="2"/>
+      <path d="M29.5 205 V458 M397.5 205 V458" data-m-d="M29.5 205 V476 M397.5 205 V476" stroke="#ffffff" stroke-opacity="0.6"/>
+      <rect x="22" y="214" width="380" height="234" data-m-height="252" fill="url(#deckShade)"/>
     </g>
 
+  <!-- ============ VISUAL CREDIT ============ -->
+  <!-- Credit for the visuals engine (text is dynamic). Clicking it opens the author's site. -->
+  <g id="vis-credit" data-hit="vis-credit">
+    <g data-layer="static">
+      <rect x="34" y="226" width="356" height="18" data-m-height="28" rx="4" fill="url(#lcd)" filter="url(#cavity)"/>
+    </g>
+    <g data-layer="dynamic">
+      <text x="40" y="238.5" font-family="Tahoma, Verdana, sans-serif" font-size="8.5" fill="#5b87bd"><tspan font-weight="bold" fill="#8fc4ff">Butterchurn</tspan> · visuals by Jordan Berg</text>
+    </g>
+  </g>
+
+  <!-- The screen and its controls sit 28px lower to make room for the credit. -->
+
   <!-- ============ SPECTRUM (16 bands, read-only) ============ -->
-  <g id="spectrum">
+  <g id="spectrum" transform="translate(0 28)" data-m-transform="translate(0 38)">
     <g data-layer="static">
       <rect x="34" y="226" width="356" height="152" rx="3" fill="url(#bezel)" filter="url(#cavity)"/>
       <rect x="36" y="228" width="352" height="148" rx="2" fill="url(#lcd)" filter="url(#cavity)"/>
     </g>
     <g transform="translate(22.753 32) scale(0.94624 1)">
-    <!-- Visual screen: inner rect 36,210 352x148 (14,196 372x148 before the transforms). Everything below is what the
+    <!-- Visual screen: inner rect 36,238 352x148 (14,196 372x148 before the transforms). Everything below is what the
          "Spectrum" visual draws; other visuals replace it. -->
     <g data-layer="visual">
       <text x="22" y="209" font-family="Tahoma, Verdana, sans-serif" font-size="9" font-weight="bold" letter-spacing="1.5" fill="#6f9fd6">SPECTRUM · 16 BAND</text>
@@ -284,7 +297,7 @@
   </g>
 
   <!-- ============ VISUAL CONTROLS ============ -->
-  <g id="visual-controls">
+  <g id="visual-controls" transform="translate(0 28)" data-m-transform="translate(0 38)">
     <g data-layer="static">
       <g fill="#929daa" filter="url(#cavity)">
         <rect x="219" y="388" width="135" height="20" rx="10" data-m-x="240" data-m-y="388" data-m-width="104" data-m-height="28" data-m-rx="14"/>
@@ -438,8 +451,8 @@
   </g>
 
   <!-- ==================== PLAYLIST PANEL ==================== -->
-  <!-- Moved up 24px; layout.ts has the final coordinates. -->
-  <g id="playlist-panel" transform="translate(0 -24)" data-m-transform="translate(0 10)">
+  <!-- Moved down 4px (28 for the credit, less 24); layout.ts has the final coordinates. -->
+  <g id="playlist-panel" transform="translate(0 4)" data-m-transform="translate(0 48)">
     <g id="playlist-body" data-layer="static">
       <rect x="12.5" y="426.5" width="399" height="297" rx="12" fill="url(#panelRim)" stroke="#3f4a56" filter="url(#panelShadow)"/>
       <rect x="13.6" y="427.6" width="396.8" height="294.8" rx="11" fill="none" stroke="url(#rimLight)" stroke-width="1.2"/>
@@ -498,9 +511,9 @@
   </g>
   </g>
 
-  <!-- ============ LINKS (bottom of the playlist panel, final coordinates) ============ -->
+  <!-- ============ LINKS (bottom of the playlist panel; moved down 28px, layout.ts has the final coordinates) ============ -->
   <!-- Brand glyphs from Simple Icons (CC0), 24x24 viewBox. Buttons open in a new tab. -->
-  <g id="links-panel" data-m-transform="translate(0 34)">
+  <g id="links-panel" transform="translate(0 28)" data-m-transform="translate(0 72)">
     <g id="links" data-layer="static">
       <g fill="#929daa" filter="url(#cavity)">
         <rect x="24" y="648" width="266" height="38" rx="11"/>

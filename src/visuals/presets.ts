@@ -57,6 +57,13 @@ export interface PresetInfo {
   link: string;
 }
 
+/** Credit for the visuals engine, shown above the visual screen. */
+export const VISUAL_CREDIT: PresetInfo = {
+  name: 'Butterchurn',
+  author: 'visuals by Jordan Berg',
+  link: 'https://butterchurnviz.com/',
+};
+
 /**
  * Presets carry no metadata besides their name, "Author - Title" by convention.
  * The link is the preset's file in the butterchurn-presets repository.

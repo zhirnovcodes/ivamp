@@ -6,7 +6,7 @@
  */
 import type { Visualizer } from 'butterchurn';
 import { MOBILE } from '../ui/layout.ts';
-import { PresetDeck, presetInfo, type PresetInfo } from './presets.ts';
+import { PresetDeck, VISUAL_CREDIT, presetInfo, type PresetInfo } from './presets.ts';
 
 export const AUTO_SWITCH_MS = 5000;
 /** Cross-fade between presets, seconds. */
@@ -162,6 +162,11 @@ export class VisualHost {
   openSource() {
     const { link } = this.info;
     if (link) window.open(link, '_blank', 'noopener,noreferrer');
+  }
+
+  /** Opens the site of the visuals' author in a new tab. */
+  openCredit() {
+    window.open(VISUAL_CREDIT.link, '_blank', 'noopener,noreferrer');
   }
 
   toggleFullscreen() {

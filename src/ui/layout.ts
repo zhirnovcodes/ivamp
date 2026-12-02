@@ -15,10 +15,10 @@ export const MOBILE = typeof location !== 'undefined' && isMobileUrl(location.se
 
 /** How far things below the running line / below the visual controls move down. */
 const DY_LCD = MOBILE ? 26 : 0;
-const DY_LIST = MOBILE ? 34 : 0;
+const DY_LIST = MOBILE ? 44 : 0;
 
 export const WIDTH = 424;
-export const HEIGHT = 714 + DY_LIST;
+export const HEIGHT = 742 + DY_LIST;
 
 export interface Rect {
   x: number;
@@ -69,60 +69,64 @@ export const BUTTON_RADIUS = 17;
 export const BUTTON_FACE_RADIUS = 15;
 
 /** Inner rect of the visual screen; the active visual's canvas is placed exactly here. */
-export const VISUAL_SCREEN: Rect & { radius: number } = { x: 36, y: 210 + DY_LCD, w: 352, h: 148, radius: 2 };
+export const VISUAL_SCREEN: Rect & { radius: number } = { x: 36, y: MOBILE ? 274 : 238, w: 352, h: 148, radius: 2 };
 
-export type VisButtonId = 'info' | 'next' | 'auto' | 'fullscreen';
+export type VisButtonId = 'credit' | 'info' | 'next' | 'auto' | 'fullscreen';
 
 /**
- * Controls below the visual screen. `info` is the LCD label with the
+ * Controls around the visual screen. `credit` is the LCD label above it, which opens the
+ * site of the visuals' author; the rest sit below it. `info` is the LCD label with the
  * preset's name and author, which opens the preset's source when it has one; `next`
  * jumps to the next random preset.
  */
 export const VIS_BUTTONS: Array<Rect & { id: VisButtonId; label: string }> = [
-  { id: 'info', ...(MOBILE ? { x: 34, y: 396, w: 198, h: 28 } : { x: 34, y: 372, w: 177, h: 16 }), label: 'Open visual source' },
-  { id: 'next', ...(MOBILE ? { x: 242, y: 398, w: 40, h: 24 } : { x: 221, y: 372, w: 56, h: 16 }), label: 'Next random visual' },
+  { id: 'credit', ...(MOBILE ? { x: 34, y: 234, w: 356, h: 28 } : { x: 34, y: 209, w: 356, h: 16 }), label: "Open the visuals author's site" },
+  { id: 'info', ...(MOBILE ? { x: 34, y: 434, w: 198, h: 28 } : { x: 34, y: 400, w: 177, h: 16 }), label: 'Open visual source' },
+  { id: 'next', ...(MOBILE ? { x: 242, y: 436, w: 40, h: 24 } : { x: 221, y: 400, w: 56, h: 16 }), label: 'Next random visual' },
   {
     id: 'auto',
-    ...(MOBILE ? { x: 286, y: 398, w: 56, h: 24 } : { x: 280, y: 372, w: 72, h: 16 }),
+    ...(MOBILE ? { x: 286, y: 436, w: 56, h: 24 } : { x: 280, y: 400, w: 72, h: 16 }),
     label: 'Play random visuals (change every 5 seconds)',
   },
-  { id: 'fullscreen', ...(MOBILE ? { x: 352, y: 398, w: 36, h: 24 } : { x: 364, y: 372, w: 24, h: 16 }), label: 'Fullscreen visual' },
+  { id: 'fullscreen', ...(MOBILE ? { x: 352, y: 436, w: 36, h: 24 } : { x: 364, y: 400, w: 24, h: 16 }), label: 'Fullscreen visual' },
 ];
-/** Extra touch area above and below the buttons (not the `info` label). */
+/** Extra touch area above and below the buttons (not the labels). */
 export const VIS_HIT_PAD = MOBILE ? 8 : 0;
-export const VIS_AUTO_LED = MOBILE ? { cx: 298, cy: 410, r: 4 } : { cx: 290, cy: 380, r: 3 };
+export const VIS_AUTO_LED = MOBILE ? { cx: 298, cy: 448, r: 4 } : { cx: 290, cy: 408, r: 3 };
 /** Text inside the `info` label: a running line if `scroll`, else cut to fit. */
-export const VIS_INFO = MOBILE ? { x: 42, y: 414.5, w: 182, fontSize: 13, scroll: true } : { x: 40, y: 383.5, w: 165, fontSize: 8.5, scroll: false };
+export const VIS_INFO = MOBILE ? { x: 42, y: 452.5, w: 182, fontSize: 13, scroll: true } : { x: 40, y: 411.5, w: 165, fontSize: 8.5, scroll: false };
+/** Text inside the `credit` label. */
+export const VIS_CREDIT = MOBILE ? { x: 42, y: 252.5, w: 340, fontSize: 13 } : { x: 40, y: 220.5, w: 344, fontSize: 8.5 };
 
 export const PLAYLIST = {
-  clip: { x: 26, y: 438 + DY_LIST, w: 358, h: 166 },
-  firstRowY: 440 + DY_LIST,
+  clip: { x: 26, y: 466 + DY_LIST, w: 358, h: 166 },
+  firstRowY: 468 + DY_LIST,
   rowHeight: 18,
   viewHeight: 162,
   textX: 32,
   durationX: 378,
-  scrollTrack: { x: 387, y: 440 + DY_LIST, w: 9, h: 162 },
-  scrollHit: { x: 385, y: 438 + DY_LIST, w: 13, h: 166 },
-  scrollInner: { x: 388, y: 441 + DY_LIST, w: 7, h: 160 },
+  scrollTrack: { x: 387, y: 468 + DY_LIST, w: 9, h: 162 },
+  scrollHit: { x: 385, y: 466 + DY_LIST, w: 13, h: 166 },
+  scrollInner: { x: 388, y: 469 + DY_LIST, w: 7, h: 160 },
 };
 
 export const FOOTER = {
   countX: 34,
   totalX: 390,
-  y: 629.5 + DY_LIST,
+  y: 657.5 + DY_LIST,
 };
 
 export type LinkId = 'bandcamp' | 'soundcloud' | 'spotify' | 'applemusic' | 'itunes' | 'youtubemusic' | 'youtube';
 
 /** Links below the playlist: icon buttons (drawn in the SVG) that open the artist's pages in a new tab. */
 export const LINKS: Array<Rect & { id: LinkId; radius: number; label: string; url: string }> = [
-  { id: 'bandcamp', x: 28, y: 652 + DY_LIST, w: 38, h: 30, radius: 8, label: 'Bandcamp', url: 'https://iamv91.bandcamp.com/track/777exorcism' },
-  { id: 'soundcloud', x: 72, y: 652 + DY_LIST, w: 38, h: 30, radius: 8, label: 'SoundCloud', url: 'https://soundcloud.com/epvwzpdyv3pt' },
-  { id: 'spotify', x: 116, y: 652 + DY_LIST, w: 38, h: 30, radius: 8, label: 'Spotify', url: 'https://spotify.app.link/ELl4iBNpNXb?_p=c11029c39e057af1e51990fcefb4' },
-  { id: 'applemusic', x: 160, y: 652 + DY_LIST, w: 38, h: 30, radius: 8, label: 'Apple Music', url: 'https://music.apple.com/us/album/777exorcism-single/1844213442' },
-  { id: 'itunes', x: 204, y: 652 + DY_LIST, w: 38, h: 30, radius: 8, label: 'iTunes', url: 'https://music.apple.com/us/album/777exorcism-single/1844213442?ls=1&app=itunes' },
-  { id: 'youtubemusic', x: 248, y: 652 + DY_LIST, w: 38, h: 30, radius: 8, label: 'YouTube Music', url: 'https://www.youtube.com/watch?v=1T66QohX6Wo&list=RD1T66QohX6Wo&start_radio=1' },
-  { id: 'youtube', x: 302, y: 648 + DY_LIST, w: 94, h: 38, radius: 11, label: 'YouTube', url: 'https://www.youtube.com/@iamv91' },
+  { id: 'bandcamp', x: 28, y: 680 + DY_LIST, w: 38, h: 30, radius: 8, label: 'Bandcamp', url: 'https://iamv91.bandcamp.com/track/777exorcism' },
+  { id: 'soundcloud', x: 72, y: 680 + DY_LIST, w: 38, h: 30, radius: 8, label: 'SoundCloud', url: 'https://soundcloud.com/epvwzpdyv3pt' },
+  { id: 'spotify', x: 116, y: 680 + DY_LIST, w: 38, h: 30, radius: 8, label: 'Spotify', url: 'https://spotify.app.link/ELl4iBNpNXb?_p=c11029c39e057af1e51990fcefb4' },
+  { id: 'applemusic', x: 160, y: 680 + DY_LIST, w: 38, h: 30, radius: 8, label: 'Apple Music', url: 'https://music.apple.com/us/album/777exorcism-single/1844213442' },
+  { id: 'itunes', x: 204, y: 680 + DY_LIST, w: 38, h: 30, radius: 8, label: 'iTunes', url: 'https://music.apple.com/us/album/777exorcism-single/1844213442?ls=1&app=itunes' },
+  { id: 'youtubemusic', x: 248, y: 680 + DY_LIST, w: 38, h: 30, radius: 8, label: 'YouTube Music', url: 'https://www.youtube.com/watch?v=1T66QohX6Wo&list=RD1T66QohX6Wo&start_radio=1' },
+  { id: 'youtube', x: 302, y: 676 + DY_LIST, w: 94, h: 38, radius: 11, label: 'YouTube', url: 'https://www.youtube.com/@iamv91' },
 ];
 
 export const FONT_UI = 'Tahoma, Verdana, "Segoe UI", sans-serif';

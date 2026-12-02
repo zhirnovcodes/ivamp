@@ -7,6 +7,7 @@ import type { VisualHost } from '../visuals/host.ts';
 import { BUTTONS, LINKS, VIS_BUTTONS } from './layout.ts';
 import { formatLength, formatTime, trackLabel, type HitId } from './view-state.ts';
 import { scrollIntoView, visAction } from './input.ts';
+import { VISUAL_CREDIT } from '../visuals/presets.ts';
 
 export interface A11yMirror {
   element: HTMLElement;
@@ -78,10 +79,16 @@ export function createA11yMirror(c: Controller, vis: VisualHost, redraw: () => v
   visInfo.target = '_blank';
   visInfo.rel = 'noopener noreferrer';
   focusOn(visInfo, () => ({ kind: 'vis', id: 'info' }));
+  const visCredit = document.createElement('a');
+  visCredit.target = '_blank';
+  visCredit.rel = 'noopener noreferrer';
+  visCredit.href = VISUAL_CREDIT.link;
+  visCredit.textContent = `${VISUAL_CREDIT.name}, ${VISUAL_CREDIT.author} (opens the author's site in a new tab)`;
+  focusOn(visCredit, () => ({ kind: 'vis', id: 'credit' }));
   let visKey = '';
   for (const b of VIS_BUTTONS) {
-    if (b.id === 'info') {
-      visPanel.append(visInfo);
+    if (b.id === 'info' || b.id === 'credit') {
+      visPanel.append(b.id === 'info' ? visInfo : visCredit);
       continue;
     }
     const btn = document.createElement('button');
