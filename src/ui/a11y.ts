@@ -80,11 +80,15 @@ export function createA11yMirror(c: Controller, vis: VisualHost, redraw: () => v
   visPanel.setAttribute('role', 'group');
   visPanel.setAttribute('aria-label', 'Visuals');
   let autoButton: HTMLButtonElement | null = null;
+  let toggleButton: HTMLButtonElement | null = null;
+  /** Controls that go with the visual screen when it is hidden. */
+  const underPanel: HTMLElement[] = [];
   // Active visual: a link to its source, or plain text (an <a> without href isn't focusable).
   const visInfo = document.createElement('a');
   visInfo.target = '_blank';
   visInfo.rel = 'noopener noreferrer';
   focusOn(visInfo, () => ({ kind: 'vis', id: 'info' }));
+  underPanel.push(visInfo);
   const visCredit = document.createElement('a');
   visCredit.target = '_blank';
   visCredit.rel = 'noopener noreferrer';
@@ -104,6 +108,8 @@ export function createA11yMirror(c: Controller, vis: VisualHost, redraw: () => v
       autoButton = btn;
       btn.setAttribute('aria-pressed', 'false');
     }
+    if (b.id === 'toggle') toggleButton = btn;
+    else underPanel.push(btn);
     btn.addEventListener('click', () => visAction(vis, b.id));
     focusOn(btn, () => ({ kind: 'vis', id: b.id }));
     visPanel.append(btn);
@@ -174,6 +180,11 @@ export function createA11yMirror(c: Controller, vis: VisualHost, redraw: () => v
     }
     if (document.activeElement !== volume) volume.value = String(Math.round(v.volume * 100));
     autoButton?.setAttribute('aria-pressed', String(v.visualAuto));
+    if (toggleButton) {
+      const label = v.visualsHidden ? 'Show visuals' : 'Hide visuals';
+      if (toggleButton.textContent !== label) toggleButton.textContent = label;
+    }
+    for (const el of underPanel) el.hidden = v.visualsHidden;
     const { name, author, link } = v.visual;
     const vk = `${name}|${author}|${link}`;
     if (vk !== visKey) {

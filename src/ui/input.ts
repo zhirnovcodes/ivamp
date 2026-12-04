@@ -6,6 +6,7 @@ import type { VisualHost } from '../visuals/host.ts';
 import {
   BUTTONS,
   BUTTON_RADIUS,
+  COLLAPSE,
   HEIGHT,
   LINKS,
   PLAYLIST,
@@ -27,6 +28,7 @@ export function hitTest(v: ViewState, x: number, y: number): HitId | null {
   }
   for (const b of VIS_BUTTONS) {
     if (b.id === 'info' && !v.visual.link) continue; // name without a link is just a label
+    if (v.collapse > 0 && b.id !== 'credit' && b.id !== 'toggle') continue; // closed up under the playlist
     const pad = b.id === 'info' || b.id === 'credit' ? 0 : VIS_HIT_PAD;
     if (inRect({ x: b.x, y: b.y - pad, w: b.w, h: b.h + 2 * pad }, x, y)) return { kind: 'vis', id: b.id };
   }
@@ -63,6 +65,7 @@ function clampScroll(v: ViewState, s: number) {
 export function visAction(vis: VisualHost, id: VisButtonId) {
   ({
     credit: () => vis.openCredit(),
+    toggle: () => vis.toggleHidden(),
     info: () => vis.openSource(),
     next: () => vis.next(),
     auto: () => vis.toggleAuto(),
@@ -80,9 +83,11 @@ export function attachInput(
   const v = c.view;
   let scrollGrab = 0; // pointer offset inside the scroll thumb
 
+  /** Canvas → layout coordinates. Below the fold the frame is shown `v.collapse` px higher (visuals hidden). */
   const toLogical = (e: PointerEvent | WheelEvent) => {
     const r = canvas.getBoundingClientRect();
-    return { x: ((e.clientX - r.left) * WIDTH) / r.width, y: ((e.clientY - r.top) * HEIGHT) / r.height };
+    const y = ((e.clientY - r.top) * (HEIGHT - v.collapse)) / r.height;
+    return { x: ((e.clientX - r.left) * WIDTH) / r.width, y: y >= COLLAPSE.top ? y + v.collapse : y };
   };
   const total = () => v.duration || v.tracks[v.current]?.duration || 0;
   const seekAt = (x: number) => Math.max(0, Math.min(1, (x - SEEK.inner.x) / SEEK.inner.w)) * total();

@@ -113,12 +113,14 @@ export function mount(container: HTMLElement | ShadowRoot, options: IvampOptions
   container.append(style, root);
 
   const view = createViewState();
-  const renderer = new Renderer(canvas, view);
+  // The screen goes as soon as the panels start closing up over it and is back once they are fully open.
+  const renderer = new Renderer(canvas, view, () => (screen.style.display = view.collapse > 0 ? 'none' : ''));
   let mirror: ReturnType<typeof createA11yMirror> | null = null;
   // `redraw` runs on every audio tick and UI change; it is only invoked after setup completes.
   const visuals: VisualHost = new VisualHost({ slot: screen, fullscreenParent: root, onChange: () => redraw() });
   const redraw = () => {
     view.visualAuto = visuals.autoRandom;
+    view.visualsHidden = visuals.hidden;
     view.visual = visuals.info;
     renderer.setCovered(visuals.isFullscreen);
     renderer.invalidate();

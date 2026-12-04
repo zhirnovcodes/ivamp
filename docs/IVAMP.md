@@ -19,6 +19,7 @@ Vector source: [`design/ivamp-frame.svg`](../design/ivamp-frame.svg) (424 × 742
 | **Running line** | Always-scrolling line at the top of the LCD; clicking it opens its link in a new tab. Holds still while hovered or focused. Text and link come from `public/ticker.txt` (`text - …` / `link - …`). |
 | **Visual screen** | Butterchurn (MilkDrop) presets driven by the player's audio (§6a). **Double-click** opens the visual fullscreen; single clicks do nothing. |
 | **Visual credit** | Label above the visual screen crediting Butterchurn and its author, Jordan Berg. Click opens the author's site (`VISUAL_CREDIT` in `src/visuals/presets.ts`). |
+| **Hide / show visuals** | Button right of the credit. **HIDE VISUALS** stops the visuals and slides the playlist panel up over the visual screen (0.3 s), leaving only the credit row between the panels; **SHOW VISUALS** opens it again. Visuals are shown on load. |
 | **Visual panel** | Thin strip below the screen: preset name / author (opens its source), **NEXT** (next random preset), **PLAY RND** toggle (LED; next preset every 10 s, 20 s on mobile; on by default), **FULLSCREEN**. |
 | **Fullscreen** | The visual canvas moved to a full-viewport view (browser fullscreen where available, fixed overlay otherwise). Close with Esc or double-click; a single click shows a small "double click to exit fullscreen" popup for 3 s. |
 | **Seek slider** | Shows playback position. Click or drag to seek; while dragging the LCD time previews the target, the seek is sent on release. |
@@ -187,7 +188,8 @@ All buffers (FFT scratch, window table, band ranges) are allocated once in the c
 | Seek slider | groove `24, 124, 376×10`; thumb 28×14; hit `24, 117, 376×24` | `seek` |
 | Prev / Play / Pause / Stop / Next | circles r=17 at x = 47, 87, 127, 167, 207; y = 165; scalloped cavity r=21.5 around them | `prev` `play` `pause` `stop` `next` |
 | Volume | groove `264, 161, 136×8`; thumb 14×18; hit `258, 151, 146×28` | `volume` |
-| Visual credit | label `34, 208, 356×18` | `vis-credit` |
+| Visual credit | label `34, 208, 250×18` | `vis-credit` |
+| Hide / show visuals | button `290, 209, 100×16` in a cavity `288, 207, 104×20` | `vis-toggle` |
 | Visual screen | bezel `34, 236, 356×152`; visual canvas over the inner rect `36, 238, 352×148` | dblclick → fullscreen |
 | Visual controls | y = 400, h = 16 (x / width): label `34/177`, NEXT `221/56`, PLAY RND `280/72` (LED at 290, 408), FULLSCREEN `364/24` | `vis-info` `vis-next` `vis-auto` `vis-fullscreen` |
 | Playlist | list `24, 464, 376×170`; row i: y = 468 + 22·i, h = 22 (7 visible rows, 6 on mobile), 14 px text; scrollbar `387, 468, 9×162` | `track:i`, `scroll` |
@@ -206,7 +208,8 @@ Same player, logical size **424 × 756**. Differences from the map above:
 | Element | Mobile geometry |
 |---|---|
 | Running line | `28, 45, 368×40`, 18 px text; the rest of the player panel moves down 26 px |
-| Visual credit | label `34, 234, 356×28` |
+| Visual credit | label `34, 234, 242×28` |
+| Hide / show visuals | button `282, 236, 108×24` |
 | Visual screen | `36, 274, 352×148` |
 | Visual controls | label `34, 434, 198×28`, its text is a running line; to its right, y = 436, h = 24 (touch area 8 px taller on each side; x / width): NEXT, shown as `>>`, `242/40`, PLAY RND, shown as `RNG`, `286/56` (LED at 298, 448), FULLSCREEN `352/36` |
 | Playlist | moved down 44 px, 30 px shorter |
@@ -227,6 +230,7 @@ Same player, logical size **424 × 756**. Differences from the map above:
 | Wheel over playlist | Scroll by rows. |
 | Double-click / double-tap visual screen | Open fullscreen visual (double-click / double-tap / Esc closes it). Detected from two `click`s, as touch browsers don't fire `dblclick` reliably. |
 | Click visual credit | Opens the visuals author's site. |
+| Click HIDE / SHOW VISUALS | Closes the visual panel (stops the visuals, the player gets shorter) or opens it again. Hidden, the frame shows y < 231 then y ≥ 420 moved up 189 px (mobile: 266 / 464, 198 px; `COLLAPSE` in `layout.ts`). |
 | Visual panel | Preset label (opens source) / NEXT / PLAY RND toggle / FULLSCREEN. |
 | Click running line | Open its link in a new tab. |
 | Click link button | Open the platform page in a new tab. |

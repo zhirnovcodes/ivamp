@@ -9,6 +9,7 @@ import {
   BUTTON_FACE_RADIUS,
   BUTTON_ICON_DY,
   BUTTON_RADIUS,
+  COLLAPSE,
   FONT_LCD,
   FONT_UI,
   FOOTER,
@@ -24,6 +25,7 @@ import {
   VIS_BUTTONS,
   VIS_CREDIT,
   VIS_INFO,
+  VIS_TOGGLE_TEXT,
   VOLUME,
   WIDTH,
   type VisButtonId,
@@ -35,11 +37,16 @@ const MARQUEE_SPEED = 30; // px/s
 /** Most frames per second; a phone's CPU is needed for the visuals. Not applied while a control is held. */
 const MAX_FPS = MOBILE ? 20 : Infinity;
 const MARQUEE_SEP = '   ***   ';
+/** Time the panels take to close up over the visual screen (or open again). */
+const COLLAPSE_SEC = 0.3;
+/** Focus rings of these are drawn with the playlist panel, which moves up while the visuals are hidden. */
+const BELOW_FOLD = new Set<HitId['kind']>(['row', 'scroll', 'random', 'link']);
 
 export class Renderer {
   private readonly canvas: HTMLCanvasElement;
   private readonly ctx: CanvasRenderingContext2D;
   private readonly view: ViewState;
+  private readonly onHeight: () => void;
   private frame: HTMLCanvasElement | null = null;
   private frameScale = 0;
   private scale = 1;
@@ -61,10 +68,12 @@ export class Renderer {
   private readonly randomLines = new Path2D(RANDOM.lines);
   private readonly randomArrows = new Path2D(RANDOM.arrows);
 
-  constructor(canvas: HTMLCanvasElement, view: ViewState) {
+  /** `onHeight` runs when the canvas' logical height changes (visuals hidden / shown). */
+  constructor(canvas: HTMLCanvasElement, view: ViewState, onHeight: () => void = () => {}) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d')!;
     this.view = view;
+    this.onHeight = onHeight;
     for (const b of BUTTONS) {
       const icon = new Path2D();
       icon.addPath(new Path2D(b.icon), { f: BUTTON_ICON_DY });
@@ -78,7 +87,7 @@ export class Renderer {
     if (!(scale > 0)) return;
     this.scale = scale;
     this.canvas.width = Math.round(WIDTH * scale);
-    this.canvas.height = Math.round(HEIGHT * scale);
+    this.canvas.height = Math.round((HEIGHT - this.view.collapse) * scale);
     if (Math.abs(scale - this.frameScale) > 1e-3) {
       const frame = await renderFrame(scale);
       if (this.destroyed || scale !== this.scale) return;
@@ -119,9 +128,24 @@ export class Renderer {
     }
     const dt = Math.min(0.1, Math.max(0, (now - this.lastTime) / 1000));
     this.lastTime = now;
-    const animating = this.draw(dt);
+    const closing = this.stepCollapse(dt);
+    const animating = this.draw(dt) || closing;
     if (animating && this.visible && !this.destroyed) this.raf = requestAnimationFrame(this.loop);
   };
+
+  /** Moves `view.collapse` towards where HIDE / SHOW VISUALS wants it. Returns true until it gets there. */
+  private stepCollapse(dt: number): boolean {
+    const v = this.view;
+    const target = v.visualsHidden ? COLLAPSE.cut : 0;
+    if (v.collapse === target) return false;
+    const step = (COLLAPSE.cut / COLLAPSE_SEC) * Math.max(dt, 1 / 60);
+    v.collapse = target > v.collapse ? Math.min(target, v.collapse + step) : Math.max(target, v.collapse - step);
+    const h = HEIGHT - v.collapse;
+    this.canvas.height = Math.round(h * this.scale);
+    this.canvas.style.aspectRatio = `${WIDTH} / ${h}`;
+    this.onHeight();
+    return v.collapse !== target;
+  }
 
   /** Draws one frame. Returns true if something is still animating. */
   private draw(dt: number): boolean {
@@ -129,7 +153,17 @@ export class Renderer {
     const v = this.view;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-    if (this.frame) ctx.drawImage(this.frame, 0, 0);
+    // Visuals hidden: the frame below the fold is shown `shift` px higher, over the visual screen.
+    const shiftPx = Math.round(v.collapse * this.scale);
+    const shift = shiftPx / this.scale;
+    const f = this.frame;
+    if (f && shiftPx === 0) ctx.drawImage(f, 0, 0);
+    else if (f) {
+      const foldPx = Math.round(COLLAPSE.top * this.scale);
+      const restPx = f.height - foldPx - shiftPx;
+      ctx.drawImage(f, 0, 0, f.width, foldPx, 0, 0, f.width, foldPx);
+      if (restPx > 0) ctx.drawImage(f, 0, foldPx + shiftPx, f.width, restPx, 0, foldPx, f.width, restPx);
+    }
     ctx.setTransform(this.scale, 0, 0, this.scale, 0, 0);
 
     let animating = v.state === 'playing' || v.loading || v.pressed !== null;
@@ -139,11 +173,21 @@ export class Renderer {
     this.drawButtons();
     this.drawVolume();
     animating = this.drawVisPanel(dt) || animating;
+    this.drawFocus(false);
+
+    ctx.save();
+    if (shift > 0) {
+      ctx.beginPath();
+      ctx.rect(0, COLLAPSE.top, WIDTH, HEIGHT);
+      ctx.clip();
+      ctx.translate(0, -shift);
+    }
     this.drawPlaylist();
     this.drawRandom();
     this.drawFooter();
     this.drawLinks();
-    this.drawFocus();
+    this.drawFocus(true);
+    ctx.restore();
     return animating;
   }
 
@@ -357,7 +401,9 @@ export class Renderer {
   private drawVisPanel(dt: number): boolean {
     const ctx = this.ctx;
     const v = this.view;
-    if (v.visualAuto) {
+    // While the panels close up (or open), only the credit row is drawn: the rest is under the playlist.
+    const open = v.collapse === 0;
+    if (open && v.visualAuto) {
       const { cx, cy, r } = VIS_AUTO_LED;
       ctx.save();
       ctx.shadowColor = 'rgba(95, 180, 255, 0.9)';
@@ -373,6 +419,7 @@ export class Renderer {
     }
     let active: VisButtonId | null = null;
     for (const b of VIS_BUTTONS) {
+      if (!open && b.id !== 'credit' && b.id !== 'toggle') continue;
       const id: HitId = { kind: 'vis', id: b.id };
       const pressed = sameHit(v.pressed, id) && sameHit(v.hover, id);
       const hover = sameHit(v.hover, id) && !v.pressed;
@@ -389,9 +436,25 @@ export class Renderer {
       ctx.fill();
     }
     this.drawVisLabel('credit', VISUAL_CREDIT, VIS_CREDIT, active === 'credit');
+    this.drawVisToggle();
+    if (!open) return false;
     if (VIS_INFO.scroll) return this.drawVisInfoRunning(active === 'info', dt);
     this.drawVisLabel('info', v.visual, VIS_INFO, active === 'info');
     return false;
+  }
+
+  /** HIDE VISUALS / SHOW VISUALS on the button right of the credit (the button is in the static frame). */
+  private drawVisToggle() {
+    const ctx = this.ctx;
+    const { cx, y, fontSize } = VIS_TOGGLE_TEXT;
+    ctx.save();
+    ctx.font = `bold ${fontSize}px ${FONT_UI}`;
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '0.8px';
+    ctx.fillStyle = '#2a3440';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillText(this.view.visualsHidden ? 'SHOW VISUALS' : 'HIDE VISUALS', cx, y);
+    ctx.restore();
   }
 
   /** "Name · Author" in an LCD label; just the name when there is no author. */
@@ -633,9 +696,12 @@ export class Renderer {
     }
   }
 
-  private drawFocus() {
+  /** The focus ring of the focused control above the fold, or (`belowFold`) below it. */
+  private drawFocus(belowFold: boolean) {
     const f = this.view.focus;
-    if (!f) return;
+    if (!f || BELOW_FOLD.has(f.kind) !== belowFold) return;
+    // Visual controls closed up under the playlist have no ring.
+    if (f.kind === 'vis' && this.view.collapse > 0 && f.id !== 'credit' && f.id !== 'toggle') return;
     const ctx = this.ctx;
     ctx.save();
     ctx.strokeStyle = '#ffb347';

@@ -63,6 +63,10 @@ export interface ViewState {
   scroll: number;
   /** PLAY RND toggle (lit LED on the visual panel). */
   visualAuto: boolean;
+  /** HIDE VISUALS: the visual panel is closed. */
+  visualsHidden: boolean;
+  /** How far the panels have closed up over the visual screen, logical px (0 = open, COLLAPSE.cut = closed). Animated by the renderer. */
+  collapse: number;
   /** Active visual, shown on the visual panel. Empty author/link → only the name is shown. */
   visual: { name: string; author: string; link: string };
   ticker: Ticker;
@@ -88,6 +92,8 @@ export function createViewState(): ViewState {
     focus: null,
     scroll: 0,
     visualAuto: false,
+    visualsHidden: false,
+    collapse: 0,
     visual: { name: '', author: '', link: '' },
     ticker: { text: '', link: '' },
   };

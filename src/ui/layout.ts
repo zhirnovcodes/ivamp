@@ -76,16 +76,18 @@ export const BUTTON_FACE_RADIUS = 15;
 /** Inner rect of the visual screen; the active visual's canvas is placed exactly here. */
 export const VISUAL_SCREEN: Rect & { radius: number } = { x: 36, y: MOBILE ? 274 : 238, w: 352, h: 148, radius: 2 };
 
-export type VisButtonId = 'credit' | 'info' | 'next' | 'auto' | 'fullscreen';
+export type VisButtonId = 'credit' | 'toggle' | 'info' | 'next' | 'auto' | 'fullscreen';
 
 /**
  * Controls around the visual screen. `credit` is the LCD label above it, which opens the
- * site of the visuals' author; the rest sit below it. `info` is the LCD label with the
+ * site of the visuals' author, and `toggle` (HIDE / SHOW VISUALS) sits right of it; the rest
+ * sit below the screen. `info` is the LCD label with the
  * preset's name and author, which opens the preset's source when it has one; `next`
  * jumps to the next random preset.
  */
 export const VIS_BUTTONS: Array<Rect & { id: VisButtonId; label: string }> = [
-  { id: 'credit', ...(MOBILE ? { x: 34, y: 234, w: 356, h: 28 } : { x: 34, y: 209, w: 356, h: 16 }), label: "Open the visuals author's site" },
+  { id: 'credit', ...(MOBILE ? { x: 34, y: 234, w: 242, h: 28 } : { x: 34, y: 209, w: 250, h: 16 }), label: "Open the visuals author's site" },
+  { id: 'toggle', ...(MOBILE ? { x: 282, y: 236, w: 108, h: 24 } : { x: 290, y: 209, w: 100, h: 16 }), label: 'Hide visuals' },
   { id: 'info', ...(MOBILE ? { x: 34, y: 434, w: 198, h: 28 } : { x: 34, y: 400, w: 177, h: 16 }), label: 'Open visual source' },
   { id: 'next', ...(MOBILE ? { x: 242, y: 436, w: 40, h: 24 } : { x: 221, y: 400, w: 56, h: 16 }), label: 'Next random visual' },
   {
@@ -101,7 +103,16 @@ export const VIS_AUTO_LED = MOBILE ? { cx: 298, cy: 448, r: 4 } : { cx: 290, cy:
 /** Text inside the `info` label: a running line if `scroll`, else cut to fit. */
 export const VIS_INFO = MOBILE ? { x: 42, y: 452.5, w: 182, fontSize: 13, scroll: true } : { x: 40, y: 411.5, w: 165, fontSize: 8.5, scroll: false };
 /** Text inside the `credit` label. */
-export const VIS_CREDIT = MOBILE ? { x: 42, y: 252.5, w: 340, fontSize: 13 } : { x: 40, y: 220.5, w: 344, fontSize: 8.5 };
+export const VIS_CREDIT = MOBILE ? { x: 42, y: 252.5, w: 226, fontSize: 13 } : { x: 40, y: 220.5, w: 238, fontSize: 8.5 };
+/** Text inside the `toggle` button (centred). */
+export const VIS_TOGGLE_TEXT = MOBILE ? { cx: 336, y: 252, fontSize: 10 } : { cx: 340, y: 220.5, fontSize: 8.5 };
+
+/**
+ * Visuals hidden: the player shows the frame above `top` (everything down to the credit row),
+ * then the frame from `top + cut` on (the playlist panel), so the panels close up over the
+ * visual screen. Both lines run through plain deck, where the two halves meet without a seam.
+ */
+export const COLLAPSE = MOBILE ? { top: 266, cut: 198 } : { top: 231, cut: 189 };
 
 export const PLAYLIST = {
   clip: { x: 26, y: 466 + DY_LIST, w: 358, h: 166 - LIST_CUT },

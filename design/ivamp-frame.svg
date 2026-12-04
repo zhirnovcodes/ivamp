@@ -210,11 +210,18 @@
   <!-- Credit for the visuals engine (text is dynamic). Clicking it opens the author's site. -->
   <g id="vis-credit" data-hit="vis-credit">
     <g data-layer="static">
-      <rect x="34" y="226" width="356" height="18" data-m-height="28" rx="4" fill="url(#lcd)" filter="url(#cavity)"/>
+      <rect x="34" y="226" width="250" height="18" data-m-width="242" data-m-height="28" rx="4" fill="url(#lcd)" filter="url(#cavity)"/>
     </g>
     <g data-layer="dynamic">
       <text x="40" y="238.5" font-family="Tahoma, Verdana, sans-serif" font-size="8.5" fill="#5b87bd"><tspan font-weight="bold" fill="#8fc4ff">Butterchurn</tspan> · visuals by Jordan Berg</text>
     </g>
+  </g>
+
+  <!-- ============ HIDE / SHOW VISUALS ============ -->
+  <!-- Right of the credit; its label (HIDE VISUALS / SHOW VISUALS) is dynamic. -->
+  <g id="vis-toggle" data-hit="vis-toggle" data-layer="static">
+    <rect x="288" y="225" width="104" height="20" rx="10" data-m-x="280" data-m-y="226" data-m-width="112" data-m-height="28" data-m-rx="14" fill="#929daa" filter="url(#cavity)"/>
+    <rect x="290" y="227" width="100" height="16" rx="8" data-m-x="282" data-m-y="228" data-m-width="108" data-m-height="24" data-m-rx="12" fill="url(#thumb)" stroke="#5b6570" stroke-width="0.8" filter="url(#raised)"/>
   </g>
 
   <!-- The screen and its controls sit 28px lower to make room for the credit. -->

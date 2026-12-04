@@ -90,6 +90,8 @@ export class VisualHost {
   private autoTimer = 0;
   private visible = true;
   private active = true;
+  /** HIDE VISUALS: the panel is closed, nothing is drawn. */
+  private hiddenByUser = false;
   private destroyed = false;
 
   private fullscreen: HTMLElement | null = null;
@@ -137,6 +139,9 @@ export class VisualHost {
   get isFullscreen(): boolean {
     return this.fullscreen !== null;
   }
+  get hidden(): boolean {
+    return this.hiddenByUser;
+  }
 
   /** Stop rendering while the player is off-screen / the tab is hidden (fullscreen keeps running). */
   setVisible(visible: boolean) {
@@ -172,6 +177,14 @@ export class VisualHost {
         if (this.raf) this.next(); // don't use up the deck while nobody is watching
       }, AUTO_SWITCH_MS);
     }
+    this.opts.onChange();
+  }
+
+  /** HIDE / SHOW VISUALS: closes the visual panel and stops rendering, or opens it again. */
+  toggleHidden() {
+    this.hiddenByUser = !this.hiddenByUser;
+    if (this.hiddenByUser) this.closeFullscreen();
+    this.start();
     this.opts.onChange();
   }
 
@@ -283,7 +296,7 @@ export class VisualHost {
 
   /** Runs the render loop if there is something to show and someone to see it, else stops it. */
   private start() {
-    const watched = this.active && (this.visible || this.fullscreen !== null);
+    const watched = this.active && !this.hiddenByUser && (this.visible || this.fullscreen !== null);
     if (!this.backend || this.preset === undefined || !watched) this.halt();
     else if (!this.raf) {
       this.fpsWatch.reset();
